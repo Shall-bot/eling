@@ -1,0 +1,47 @@
+<!DOCTYPE html><html lang="id"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Contoh gerak Shirath</title>
+<style>html,body{margin:0;height:100%;background:#1c1018;color:#f6ecd8;font:600 16px/1.3 system-ui,sans-serif}body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px}canvas{width:min(100vw,calc((100vh - 76px)*832/468));image-rendering:pixelated;display:block}nav{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}button{font:inherit;min-height:44px;padding:0 18px;border:0;border-radius:10px;background:#fff;color:#33222c;cursor:pointer}button[aria-pressed=true]{background:#ffd34d}button:focus-visible{outline:3px solid #ff8fb0;outline-offset:2px}</style>
+<canvas width="832" height="468" role="img" aria-label="Contoh gerak orang yang mendahului Asep di jembatan"></canvas><nav></nav>
+<script>
+const G=/*GAMBAR*/{}, I={}, c=document.querySelector('canvas').getContext('2d'); c.imageSmoothingEnabled=false;
+const LAMA={kilat:4.2,angin:5,kuda:5,burung:6.5}, NAMA={semua:'Semua',kilat:'Kilat',angin:'Angin',kuda:'Kuda',burung:'Burung'}, F=232, AX=400; // F: garis kaki di layar, AX: tempat Asep di layar
+const kl=(a,b,v)=>Math.max(a,Math.min(b,v)), acak=n=>{const v=Math.sin(n*127.1+11.7)*43758.5453;return v-Math.floor(v)}, lunak=v=>v*v*(3-2*v);
+function g(n,k,w,h,x,y,o={}){c.save();c.globalAlpha=o.a??1;c.translate(Math.round(x),Math.round(y));if(o.r)c.rotate(o.r);if(o.s)c.scale(o.s[0],o.s[1]);const per=Math.floor(I[n].width/w);if(o.warna){const t=siluet(n,k,w,h,o.warna);c.drawImage(t,-Math.round(w/2),-h)}else c.drawImage(I[n],(k%per)*w,Math.floor(k/per)*h,w,o.potong??h,-Math.round(w/2),-h,w,o.potong??h);c.restore()}
+const cache={};function siluet(n,k,w,h,warna){const id=n+k+warna;if(cache[id])return cache[id];const t=document.createElement('canvas');t.width=w;t.height=h;const q=t.getContext('2d'),per=Math.floor(I[n].width/w);q.drawImage(I[n],(k%per)*w,Math.floor(k/per)*h,w,h,0,0,w,h);q.globalCompositeOperation='source-in';q.fillStyle=warna;q.fillRect(0,0,w,h);return cache[id]=t}
+const langkah=(t,v=7)=>[1,0,2,0][Math.floor(t*v)%4], kotak=(x,y,s,w,a=1)=>{c.globalAlpha=a;c.fillStyle=w;c.fillRect(Math.round(x),Math.round(y),s,s);c.globalAlpha=1};
+function debu(x,umur,benih,n=4,w='#d9c3b4'){if(umur<0||umur>.6)return;for(let i=0;i<n;i++){const q=acak(benih+i),s=Math.round((2+4*q)*(1-umur/.75));if(s>0)kotak(x-umur*(26+40*q)+q*10,F-3-umur*(16+26*acak(benih*3+i)),s,w,1-umur/.6)}}
+function asep(t,o={}){const f=Math.floor(JALAN*52/28*8)%8;c.fillStyle='rgba(20,6,14,.45)';c.fillRect(AX-9,F-1,18,2);g('asep-jalan',f,40,50,AX,F-(o.y??0),{s:o.s,r:o.r})}
+const ADEGAN={
+ kilat(t){const T=1.5,u=t-T,x=u<0?-99:AX-470+u*4200; // ancang-ancang: percikan; lalu melesat; lalu sisa listrik
+  if(t>T-.75&&u<0)for(let i=0;i<9;i++){const q=acak(i+Math.floor(t*14)*7);if(q<.3+(t-T+.75))kotak(q*190,F-2-acak(i*5+Math.floor(t*14))*26,2,q>.5?'#fffdf0':'#b9b2ff')}
+  if(u>-.1&&u<.34){const k=Math.floor((u+.1)*9)%3;g('s-petir',k,130,256,236,F+18,{a:u<.16?1:1-(u-.16)/.18})}
+  if(u>=0){const ekor=kl(0,1,1-(u-.16)/.5);for(let i=0;i<4;i++){const px=AX-430+i*300;if(px<x-40&&ekor>0)g('s-kilat',(i+Math.floor(t*12))%4,340,56,px,F+4,{a:ekor*(.95-i*.05)})}
+   for(let i=0;i<6;i++){const px=AX-300+i*130;if(px<x&&u<.6)g('umat',141,40,50,px,F,{warna:'#cfcaff',a:kl(0,1,.75-u*1.5)})}
+   g('umat',141,40,50,x,F,{r:.22});for(let i=0;i<16;i++){const q=acak(i+3),um=u-(q*.18);if(um>0&&um<.9)kotak(q*832+um*30,F-6-acak(i*7)*34+um*um*60,q>.6?3:2,q>.4?'#fffdf0':'#a9a0ff',1-um/.9)}}
+  const k=kl(0,1,(u-.1)/.45);asep(t,{y:u>.1&&u<.55?Math.sin(k*Math.PI)*9:0,s:u>.1&&u<.55?[1-.08*Math.sin(k*6.28),1+.1*Math.sin(k*6.28)]:null})},
+ angin(t){const u=t-1.1,x=-130+u*430,yy=F-7-Math.abs(Math.sin(t*5))*3,dekat=kl(0,1,1-Math.abs(x-AX-40)/190);
+  if(u>0){g('s-angin-belakang',Math.floor(t*16)%8,210,84,x-48,yy+18);g('umat',142,40,50,x,yy,{r:.16});}
+  asep(t,{r:dekat*.13,s:[1,1]});
+  if(u>0){g('s-angin',Math.floor(t*16)%8,210,84,x-48,yy+18);for(let i=0;i<10;i++){const q=acak(i+40),sx=x-60-q*230-((t*190*(.4+q))%120),y=F-4-acak(i*9)*62,w=14+q*30;c.globalAlpha=.75*(1-q*.6);c.fillStyle='#e4ebfb';c.fillRect(Math.round(sx),Math.round(y),Math.round(w),q>.5?2:1);c.globalAlpha=1}
+   for(let i=0;i<8;i++){const tt=1.1+i*.22;debu(-130+(tt-1.1)*430-10,t-tt,i*13+5,4,'#cfc6d8')}}},
+ kuda(t){const v=330,T=1,u=t-T,x=-90+u*v,lompat=kl(0,1,(x-(AX-135))/270),h=lompat>0&&lompat<1?Math.sin(lompat*Math.PI)*82:0,miring=h?-Math.cos(lompat*Math.PI)*.24:0,udara=h>4,fr=udara?(lompat<.72?2:3):Math.floor(t*13)%6;
+  const kaget=kl(0,1,(x-(AX-190))/90)*(1-kl(0,1,(x-(AX+90))/70)),tunduk=lunak(kaget);asep(t,{s:[1+.1*tunduk,1-.2*tunduk]});
+  if(u>0){c.fillStyle=`rgba(20,6,14,${.45-h*.003})`;c.fillRect(Math.round(x-42+h*.16),F-1,Math.round(90-h*.4),2);c.save();c.translate(Math.round(x),Math.round(F-h));c.rotate(miring);
+   g('s-kuda',fr,122,94,0,1);c.restore();
+   for(let i=0;i<16;i++){const tt=T+i*.13,px=-90+(tt-T)*v;if(px<AX-135||px>AX+133)debu(px-32,t-tt,i*17+2,4)}const td=T+(AX+135+90)/v;for(let k=0;k<3;k++)debu(AX+130+k*14,t-td,k*31+9,6,'#ecdccb')}},
+ burung(t){const u=t-.9,x=-110+u*210,y=F-104-Math.sin(u*1.7)*9;asep(t);
+  if(u>0){const B=[];for(let i=0;i<13;i++){const q=acak(i+70),z=acak(i*3+8);B.push([x-70+q*150+Math.sin(t*1.3+i)*14,y-30+z*66+Math.sin(t*2.1+i*2)*8,i,z])}
+   const b=([bx,by,i])=>g('s-burung',(Math.floor(t*11+i*2.3))%6,22,20,bx,by);B.filter(q=>q[3]<.55).forEach(b);
+   g('umat',142,40,50,x,y+24+Math.sin(t*4)*2,{r:.42});B.filter(q=>q[3]>=.55).forEach(b);
+   for(let i=0;i<12;i++){const tt=.9+i*.34,um=t-tt;if(um>0&&um<2){const px=-110+(tt-.9)*210+Math.sin(um*4+i)*9,py=y0(tt)+um*34;c.globalAlpha=kl(0,1,2-um);c.fillStyle='#fffaf0';c.fillRect(Math.round(px),Math.round(py),4,1);c.fillStyle='#c9c4da';c.fillRect(Math.round(px)+1,Math.round(py)+1,4,1);c.globalAlpha=1}}}
+  function y0(tt){return F-96-Math.sin((tt-.9)*1.7)*9}}};
+let JALAN=0;function gambar(k,t,jalan=t){JALAN=jalan;const s=jalan*52,L=I['s-langit'],J=I['s-jurang'];c.save();const u=t-1.5;if(k==='kilat'&&u>0&&u<.3)c.translate(Math.round(Math.sin(u*70)*4*(1-u/.3)),Math.round(Math.cos(u*55)*3*(1-u/.3)));
+ c.drawImage(L,-60-(s*.12)%400,-35);for(let x=-(s*.55)%880;x<840;x+=880)c.drawImage(J,Math.round(x),183);
+ if(k==='kilat'){const d=kl(0,1,(t-.75)/.6)*(1-kl(0,1,(t-1.5)/.7));c.fillStyle=`rgba(12,6,30,${.42*d})`;c.fillRect(-10,-10,860,490)}
+ for(let x=-(s%96)-96;x<860;x+=96)c.drawImage(I['s-bilah'],Math.round(x),F-5);ADEGAN[k](t);c.restore();
+ if(k==='kilat'&&u>=0&&u<.4){c.fillStyle=`rgba(205,200,255,${.38*(1-u/.4)})`;c.fillRect(0,0,832,468)}}
+let pilih='semua',mulai=0;const nav=document.querySelector('nav');
+for(const n in NAMA){const b=document.createElement('button');b.textContent=NAMA[n];b.onclick=()=>{pilih=n;mulai=performance.now();tanda()};b.dataset.n=n;nav.append(b)}
+const tanda=()=>nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.n===pilih));tanda();
+Promise.all(Object.entries(G).map(([n,u])=>new Promise(r=>{I[n]=new Image();I[n].onload=r;I[n].src=u}))).then(()=>{window.gambar=gambar;window.siap=1;mulai=performance.now();
+ const putar=w=>{if(!window.diam){const e=(w-mulai)/1000,L=pilih==='semua'?Object.keys(LAMA):[pilih];let t=Math.max(0,e)%L.reduce((a,k)=>a+LAMA[k],0);for(const k of L){if(t<LAMA[k]){gambar(k,t,Math.max(0,e));break}t-=LAMA[k]}}requestAnimationFrame(putar)};requestAnimationFrame(putar)});
+</script></html>
