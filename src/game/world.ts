@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { playMusic } from '../core/audio';
+import { playMusic, sfx } from '../core/audio';
 import type { L } from '../core/i18n';
 import { persist, save } from '../core/store';
 import type { Say, Who } from '../content/club';
@@ -34,6 +34,9 @@ export abstract class World extends Phaser.Scene {
   protected asep!: Phaser.GameObjects.Sprite;
   protected shadow!: Phaser.GameObjects.Ellipse;
   private marker!: Phaser.GameObjects.Text;
+  /** Tujuannya ditunjuk satu lekuk tipis yang juga muncul di tepi layar, bukan "!" kecil. */
+  protected readonly bigSign: boolean = false;
+  private pointer!: Phaser.GameObjects.Graphics;
   /** Orang yang mengajak pergi (teman di kenangan) dan balon ungu di atasnya. */
   protected lure: { npc: Npc; sign: Phaser.GameObjects.Image } | null = null;
   /** Pojok kanan bawah kotak peta dan misi di layar, diukur sesekali. */
@@ -47,7 +50,7 @@ export abstract class World extends Phaser.Scene {
   protected facing: 'down' | 'up' | 'side' = 'up';
   protected hud!: Hud;
   protected busy = true;
-  private paused = false;
+  protected paused = false;
   private mood: Mood = '';
   /** Musiknya diteruskan ke adegan berikutnya. */
   protected readonly carry: boolean = false;
@@ -89,8 +92,8 @@ export abstract class World extends Phaser.Scene {
   protected goalNpc(): Npc | null { return null; }
   /** Warna tanah di peta kecil, senada dengan latarnya; null = tempat ini tanpa peta. */
   protected readonly charted: string | null = null;
-  /** Lebar dunia yang tampak di peta kecil; makin kecil makin dekat. */
-  protected readonly chartView: number = 440;
+  /** Lebar dunia yang tampak di peta kecil: selebar yang terlihat di layar, jadi perbandingan ukurannya sama dengan di tempatnya. */
+  protected get chartView(): number { return 485 * this.reach; }
   /** Halangan yang digambar di peta kecil; bawaannya sama dengan yang menghalangi jalan. */
   protected drawn(x: number, y: number): boolean { return this.blocked(x, y); }
   /** Orang yang masih harus ditemui, ditandai di peta kecil. */
@@ -114,6 +117,10 @@ export abstract class World extends Phaser.Scene {
     this.shadow = this.add.ellipse(0, 0, 26, 7, 0x0a0820, 0.55).setDepth(-5);
     this.asep = this.add.sprite(0, 0, this.skin, 3).setOrigin(0.5, 1);
     this.marker = this.add.text(0, 0, '!', { fontFamily: '"Alegreya Sans"', fontSize: '64px', fontStyle: 'bold', color: '#ffd675', stroke: '#2a1c10', strokeThickness: 14 }).setOrigin(0.5, 1).setScale(0.25).setDepth(9999).setVisible(false);
+    // Menunjuk ke kanan, ujungnya di (12, 0).
+    const shape = [[12, 0], [0, -12], [-6, -12], [6, 0], [-6, 12], [0, 12]].map(([x, y]) => new Phaser.Math.Vector2(x!, y!));
+    this.pointer = this.add.graphics().setDepth(9999).setVisible(false);
+    this.pointer.lineStyle(3, 0x2a1c10, 0.75).strokePoints(shape, true, true).fillStyle(0xe2c07c).fillPoints(shape, true);
     this.ring = this.add.ellipse(0, 0, 16, 8).setStrokeStyle(1.5, 0xffd675).setDepth(-6).setVisible(false);
     this.wake = new Wake(this);
     this.walker = new Walker(this.W, this.H, (x, y) => this.blocked(x, y));
@@ -196,6 +203,7 @@ export abstract class World extends Phaser.Scene {
     this.reset();
     this.fit();
     this.cam = this.camTarget();
+    this.aimed = this.cam; this.pan = null;
   }
 
   protected fit(): void {
@@ -205,6 +213,8 @@ export abstract class World extends Phaser.Scene {
 
   /** Kamera ke tempat tertentu, atau (selama Asep sibuk) ke orang yang diajak bicara; selain itu ke Asep. */
   protected watch: Point | null = null;
+  private aimed: Point = { x: 0, y: 0 };
+  private pan: { x: number; y: number; t: number; s: number } | null = null;
   protected focus: Point | null = null;
 
   /** Datangi dan ajak bicara. Barang yang diperiksa tidak menggeser kamera. */
@@ -236,11 +246,44 @@ export abstract class World extends Phaser.Scene {
     return this.npcs.filter((n) => n.reach && Math.abs(p.x - n.x) < 16 && p.y < n.y + 3 && p.y > n.y - ASEP - (n === this.near ? 16 : 2)).sort((a, b) => b.y - a.y)[0] ?? null;
   }
 
+  /** Panah besar melayang di atas tujuan, atau di tepi layar menunjuk ke arahnya. */
+  /** Kamera berjalan pelan ke satu benda selagi cerita menjelaskan. */
+  protected async sweep(to: Point, ms: number): Promise<void> {
+    const t = this.calm ? 1 : ms, w = (this.watch = { ...(this.watch ?? { x: this.cam.x, y: this.cam.y + 24 }) });
+    this.tweens.add({ targets: w, x: to.x, y: to.y, duration: t, ease: 'Sine.inOut' }); await this.rest(t + 80);
+  }
+  /** Kamera pergi ke satu benda, menunjuknya, lalu diam sebentar. */
+  protected async pointOut(p: Point, lift: number, ms: number, stay = 800): Promise<void> { await this.sweep(p, ms); this.cue(p, lift); sfx('taruh'); await this.rest(stay); }
+  /** Penjelasan tanpa kata: benda-benda penting ditunjuk berurutan, lalu kamera kembali ke Asep. Tiap benda: [tempat, tinggi]. */
+  protected async explain(things: readonly (readonly [Point, number])[]): Promise<void> {
+    for (const [p, lift] of things) await this.pointOut(p, lift, 1000);
+    await this.sweep(this.pos, 1000); this.watch = null;
+  }
+  /** Tunjuk satu benda dengan dua lingkaran yang melebar. `lift` = tinggi bendanya. */
+  protected cue(p: Point, lift = 24): void {
+    for (const wait of [0, 260]) { const c = this.add.circle(p.x, p.y - Math.max(6, lift / 2 - 8), 16).setStrokeStyle(3, 0xfff2b8).setDepth(9350).setScale(0.6).setAlpha(0); this.tweens.add({ targets: c, scale: 2.1, alpha: { from: 1, to: 0 }, delay: wait, duration: 760, onComplete: () => c.destroy() }); }
+  }
+
+  private aim(time: number): void {
+    const goal = this.goalNpc(), on = this.marker.visible && !!goal;
+    this.pointer.setVisible(on); this.marker.setAlpha(0);
+    if (!on || !goal) return;
+    const box = this.hud.map.closest('.pojok')?.getBoundingClientRect(), swing = this.calm ? 0 : Math.abs(Math.sin(time / 260)) * 5;
+    // Batas layar, dikurangi tempat tombol jeda di atas.
+    const a = this.toWorld(0, 0), b = this.toWorld(innerWidth, innerHeight), top = this.toWorld(0, 76).y + 22;
+    const tx = goal.x, ty = goal.y - 26, x = Phaser.Math.Clamp(tx, a.x + 30, b.x - 30), y = Phaser.Math.Clamp(ty, top, b.y - 30);
+    const seen = x === tx && y === ty, turn = seen ? Math.PI / 2 : Math.atan2(ty - y, tx - x);
+    let gx = x - Math.cos(turn) * swing, gy = y - Math.sin(turn) * swing;
+    if (box?.width) { const c = this.toWorld(box.right, box.bottom); if (gx < c.x + 24 && gy < c.y + 22) gx = c.x + 26; }
+    this.pointer.setPosition(gx, gy).setRotation(turn);
+    this.marker.setPosition(gx, gy + 8); // bidang ketuknya ikut panah
+  }
+
   /** Tanda "!" juga bisa diketuk, terutama saat tujuannya di luar layar. */
   private markedAt(p: Point): Npc | null {
     const m = this.marker, l = this.lure;
     if (l?.sign.visible && Math.hypot(p.x - l.sign.x, p.y - (l.sign.y - 9)) < 13) return l.npc;
-    return m.visible && Math.hypot(p.x - m.x, p.y - (m.y - 8)) < 14 ? this.goalNpc() : null;
+    return m.visible && Math.hypot(p.x - m.x, p.y - (m.y - 8)) < (this.bigSign ? 26 : 14) ? this.goalNpc() : null;
   }
 
   private talkDistance(n: Npc, p: Point): number { return Math.hypot((n.x - p.x) * (n.side ?? 1), n.y - p.y); }
@@ -285,7 +328,7 @@ export abstract class World extends Phaser.Scene {
 
   protected halt(): void { this.route = []; this.visit = null; this.then = null; this.stuck = 0; this.rush = this.rush && mouse.held; this.ring.setVisible(false); }
 
-  private running(): boolean { return !this.busy && this.canRun && this.pace >= 1 && (this.route.length ? this.rush : dash.on); }
+  protected running(): boolean { return !this.busy && this.canRun && this.pace >= 1 && (this.route.length ? this.rush : dash.on); }
   private velocity(): number { return SPEED * this.pace * (this.running() ? RUN : 1); }
 
   private arrive(): void {
@@ -319,6 +362,14 @@ export abstract class World extends Phaser.Scene {
   protected stride(dx: number, dy: number): void {
     this.facing = Math.abs(dx) > Math.abs(dy) * 1.1 ? 'side' : dy < 0 ? 'up' : 'down';
     this.asep.setFlipX(this.facing === 'side' && dx < 0).play(this.time.now < this.heave ? `dorong-${this.motion(this.facing, '')}` : this.motion(this.facing), true);
+  }
+
+  /** Urutan gambar Asep: biasanya menurut letak kakinya. */
+  protected layer(): number { return this.pos.y; }
+
+  /** Di samping benda dorong pada lajur yang sama, Asep selalu digambar di depannya, di mana pun kakinya berpijak dalam petak itu. */
+  protected overBeside(things: { depth: number; mid: number; row: number }[], cell: number, row: number): number {
+    return things.reduce((d, t) => { const away = Math.abs(t.mid - this.pos.x); return t.row === row && away > cell * 0.4 && away < cell * 1.6 ? Math.max(d, t.depth + 0.4) : d; }, this.pos.y);
   }
 
   /** Sampai kapan Asep memakai gerakan mendorong. */
@@ -412,8 +463,15 @@ export abstract class World extends Phaser.Scene {
 
     // Kamera dan sprite dibulatkan ke piksel layar supaya tidak bergetar.
     const snap = (v: number) => Math.round(v * this.zoomPx) / this.zoomPx;
-    const to = this.camTarget(), k = 1 - Math.exp(-dt * 9);
-    this.cam.x += (to.x - this.cam.x) * k; this.cam.y += (to.y - this.cam.y) * k;
+    const to = this.camTarget(), far = Math.hypot(to.x - this.cam.x, to.y - this.cam.y);
+    // Sasarannya pindah jauh: kamera bergeser halus, mulai pelan dan berhenti pelan. Selain itu ia mengikuti dari dekat.
+    if (far > 60 && Math.hypot(to.x - this.aimed.x, to.y - this.aimed.y) > 60) this.pan = { x: this.cam.x, y: this.cam.y, t: 0, s: Math.min(2.3, 0.45 + far / 650) };
+    this.aimed = to;
+    if (this.pan) {
+      const p = this.pan, t = Math.min(1, (p.t += dt / p.s)), e = t * t * t * (t * (6 * t - 15) + 10);
+      this.cam = { x: p.x + (to.x - p.x) * e, y: p.y + (to.y - p.y) * e };
+      if (t >= 1) this.pan = null;
+    } else { const k = 1 - Math.exp(-dt * 9); this.cam.x += (to.x - this.cam.x) * k; this.cam.y += (to.y - this.cam.y) * k; }
     const cx = snap(this.cam.x), cy = snap(this.cam.y);
     this.cameras.main.centerOn(cx, cy);
     const lying = this.asep.angle !== 0;
@@ -421,7 +479,7 @@ export abstract class World extends Phaser.Scene {
     const at = this.asep.anims.currentFrame?.index ?? 0, beat = this.facing === 'side' ? Math.ceil(at / 2) : at; // ganjil = kaki terbuka lebar
     const dash = going && this.running(), hop = dash && !this.calm && !this.sink && beat % 2 ? 2 : 0;
     if (!this.calm) this.wake.update(this.paused ? 0 : dt, this.pos, dash ? beat : 0, mx, my, this.sink > 0);
-    this.asep.setPosition(snap(this.pos.x), snap(this.pos.y) + this.sink - (lying ? 14 : 0) - hop).setDepth(this.pos.y).setCrop(0, 0, this.asep.width, 50 - this.sink);
+    this.asep.setPosition(snap(this.pos.x), snap(this.pos.y) + this.sink - (lying ? 14 : 0) - hop).setDepth(this.layer()).setCrop(0, 0, this.asep.width, 50 - this.sink);
     this.shadow.setPosition(this.asep.x, this.asep.y + hop - 1);
 
     if (!this.busy) {
@@ -432,7 +490,7 @@ export abstract class World extends Phaser.Scene {
       }
       this.near = best;
       this.hud.prompt(best ? this.toScreen(best.x, best.y - (best.tall ?? ASEP) - 3) : null, best?.verb);
-    }
+    } else this.hud.prompt(null); // selama cerita berjalan tidak ada ajakan yang tertinggal di layar
     const goal = this.busy ? null : this.goalNpc();
     this.marker.setVisible(!!goal && this.near !== goal);
     this.lure?.sign.setVisible(!this.busy && this.near !== this.lure.npc);
@@ -448,6 +506,8 @@ export abstract class World extends Phaser.Scene {
     if (goal) {
       this.marker.setPosition(Phaser.Math.Clamp(goal.x, cx - vw + 12, cx + vw - 12), Phaser.Math.Clamp(goal.y - Math.min(ASEP, goal.tall ?? ASEP) - 1, cy - vh + 17, cy + vh - 12) - bob);
     }
+
+    if (this.bigSign) this.aim(time);
 
     if (!this.hud.layer.hidden) this.mini?.draw(time, this.pos, this.marks(), this.calm);
     if (!this.paused) { this.frame(time, dt); this.hint.update(time); }

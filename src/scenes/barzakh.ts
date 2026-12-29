@@ -83,7 +83,7 @@ export class BarzakhScene extends World {
   /** Makam terang untuk pembuka, api obor yang bergerak, dan gelap yang menyempitkan pandangan. */
   private buildIntro(): void {
     this.bright = this.add.image(0, 0, 'terang').setOrigin(0).setDepth(-5);
-    this.anims.create({ key: 'api', frames: 'api', frameRate: 11, repeat: -1 });
+    if (!this.anims.exists('api')) this.anims.create({ key: 'api', frames: 'api', frameRate: 11, repeat: -1 });
     this.halos = TORCH.map(([x, y], i) => this.glow(`obor${i}`, 62, 62, 0.5).setPosition(x, y - 5));
     this.fires = TORCH.map(([x, y], i) => {
       const f = this.add.sprite(x, y, 'api').setOrigin(0.5, 1);

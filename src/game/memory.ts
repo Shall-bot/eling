@@ -72,10 +72,14 @@ export abstract class Memory extends World {
     await this.step(this.say(open));
     if (!save.deeds[manner]) record(manner, (await this.step(this.ask(ask, [kind, rude], ['baik', 'tengil'], true))) === 0 ? 'good' : 'bad');
     await this.step(this.say([save.deeds[manner] === 'bad' ? afterRude : afterKind]));
-    this.hud.mission(mission);
     this.focus = null;
+    await this.explain(this.things());
+    this.hud.mission(mission);
     this.busy = false;
   }
+
+  /** Yang ditunjuk kamera sebelum bermain: bendanya, lalu tujuannya. */
+  protected abstract things(): (readonly [Point, number])[];
 
   /** Teman mengajak pergi; pergi berarti meninggalkan orangnya. Tidak ada peringatan. */
   protected async tempt(): Promise<void> {

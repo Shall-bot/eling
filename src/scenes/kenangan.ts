@@ -23,6 +23,8 @@ export class NeighbourScene extends Pushing {
     this.dusk = this.add.rectangle(0, 0, this.W, this.H, 0xe0642a).setOrigin(0).setDepth(9500).setBlendMode(Phaser.BlendModes.MULTIPLY).setAlpha(0);
   }
 
+  protected things() { return [this.crate(), [{ x: 474, y: 172 }, 72] as const]; }
+
   protected override reset(): void {
     super.reset();
     const k = this.find('kakek'); Object.assign(k, { x: 135, y: 236 }); k.sprite.setAlpha(1);
@@ -51,6 +53,9 @@ export class ChildScene extends Pushing {
     this.rain = Array.from({ length: 170 }, () => this.add.rectangle(0, 0, 1, 7, 0xcfe2f2, 0.5).setAngle(10).setDepth(9600));
     this.splash = Array.from({ length: 46 }, () => this.add.ellipse(0, 0, 5, 2).setStrokeStyle(1, 0xcfe2f2, 0.6).setDepth(-6));
   }
+
+  /** Peti, selokan yang harus ditutup, lalu rumah di seberangnya. */
+  protected things() { return [this.crate(), [{ x: 360, y: 236 }, 10] as const, [{ x: 540, y: 166 }, 72] as const]; }
 
   protected override reset(): void { super.reset(); Object.assign(this.find('anak'), { x: 135, y: 236 }); }
 
@@ -92,6 +97,9 @@ export class BossScene extends Memory {
     this.npcs.push({ who: 'meja', x: 231, y: 243, reach: 0, side: 0.6, tall: 40, verb: BOOKS.desk, sprite: this.add.sprite(0, 0, 'kertas').setVisible(false) });
   }
 
+  /** Dua contoh nota yang tercecer, lalu meja tempat menyusunnya. */
+  protected things() { return [...[0, 1].map((i) => [{ x: PAPERS[i]![0], y: PAPERS[i]![1] }, 10] as const), [{ x: 231, y: 243 }, 30] as const]; }
+
   protected override reset(): void {
     super.reset();
     this.pos = { x: 500, y: 236 };
@@ -100,9 +108,11 @@ export class BossScene extends Memory {
     this.find('meja').reach = 0;
   }
 
-  protected blocked(x: number, y: number): boolean {
+  /** Di peta kecil benda tampak sebesar aslinya, tanpa jarak badan Asep. */
+  protected override drawn(x: number, y: number): boolean { return this.blocked(x, y, 0); }
+  protected blocked(x: number, y: number, fat = 7): boolean {
     if (x < 10 || x > this.W - 10 || y < 104 || y > this.H - 4) return true;
-    const hit = (bx: number, by: number, bw: number, bh: number) => x + 7 > bx && x - 7 < bx + bw && y > by && y - 5 < by + bh;
+    const hit = (bx: number, by: number, bw: number, bh: number) => x + fat > bx && x - fat < bx + bw && y > by && y - fat * 0.7 < by + bh;
     return hit(452, 172, 122, 26) || hit(170, 218, 122, 26) || hit(40, 104, 72, 38) || hit(116, 122, 27, 22) || hit(663, 163, 18, 8);
   }
 
@@ -162,6 +172,9 @@ export class MotherScene extends Memory {
     this.held = [this.add.image(0, 0, 'obat'), this.add.image(0, 0, 'gelas', 0)].map((i) => i.setOrigin(0.5, 1).setDepth(9000));
   }
 
+  /** Hanya rak obat yang disebut Ibu; kertas dan kuncinya tetap dicari sendiri. */
+  protected things() { return [[{ x: 297, y: 133 }, 42] as const]; }
+
   protected override reset(): void {
     super.reset();
     this.pos = { x: 226, y: 280 };
@@ -170,10 +183,12 @@ export class MotherScene extends Memory {
     this.find('catatan').reach = 26;
   }
 
-  protected blocked(x: number, y: number): boolean {
+  /** Di peta kecil benda tampak sebesar aslinya, tanpa jarak badan Asep. */
+  protected override drawn(x: number, y: number): boolean { return this.blocked(x, y, 0); }
+  protected blocked(x: number, y: number, fat = 7): boolean {
     const lane = x > 344 && x < 376 && y < 414;
     if ((x < 130 || x > 590 || y < 132 || y > 356) && !(lane && y > 300)) return true;
-    const hit = (bx: number, by: number, bw: number, bh: number) => x + 7 > bx && x - 7 < bx + bw && y > by && y - 5 < by + bh;
+    const hit = (bx: number, by: number, bw: number, bh: number) => x + fat > bx && x - fat < bx + bw && y > by && y - fat * 0.7 < by + bh;
     return hit(262, 100, 70, 32) || hit(190, 132, 27, 22) || hit(344, 126, 16, 16) || hit(372, 122, 122, 25) || hit(562, 130, 30, 26) || hit(548, 266, 27, 22) || hit(140, 334, 40, 13) || hit(150, 218, 72, 38) || hit(351, 401, 18, 8);
   }
 

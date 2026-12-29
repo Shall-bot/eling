@@ -1,6 +1,6 @@
 """Alam Mizan: aula berpilar dilihat lurus dari atas, disusun dari potongan dua gambar (timbangan dari padang, pilar dari aula).
 Lantai dan undakannya digambar kode supaya sudutnya sama dengan alam lain. python tools/aset_mizan.py"""
-import sys, pathlib
+import random, sys, pathlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
@@ -10,9 +10,9 @@ AKAR = pathlib.Path(__file__).resolve().parent.parent
 SUMBER, OUT = AKAR / "mockup/gt/sumber", AKAR / "public/assets/gt"
 asli = lambda n: Image.open(SUMBER / f"mizan-{n}.jpeg").convert("RGB").resize((672, 378), Image.BOX)   # satu piksel gambar = 4 piksel berkas
 P, A = asli("padang"), asli("aula")
-HITAM = (22, 19, 18, 255); LEBAR, TINGGI, TENGAH, UNDAK, PILAR = 1080, 1420, 540, 380, 182
+HITAM = (22, 19, 18, 255); LEBAR, TINGGI, TENGAH, UNDAK, PILAR = 1280, 2882, 640, 380, 182
 BARIS = range(150, TINGGI, 200)   # kaki tiap baris pilar
-def sisi(y): return 96 if y < 900 else 330   # di lorong, pilarnya lebih rapat supaya terlihat dari tengah
+def sisi(y): return 150   # sama dengan PILLARS di src/scenes/mizan.ts
 
 
 def lepas(kotak, benih, ambang=132):
@@ -74,28 +74,55 @@ def pilar():
 
 
 def undakan(o):
-    """Tiga undakan lebar; tiap tingkat punya muka atas dan muka depan, sisi kiri kanannya tegak lurus."""
-    d = ImageDraw.Draw(o); lebar, y0, y1 = 172, UNDAK - 62, UNDAK + 58
-    for i in range(3):
-        l = lebar - i * 26; a, b = y0 + i * 8, y1 - i * 21; t = 11; atas = [(136, 124, 100), (154, 141, 113), (176, 161, 128)][i]
-        d.rectangle([TENGAH - l - 1, a - 1, TENGAH + l, b + t + 1], fill=HITAM[:3] + (255,))
-        d.rectangle([TENGAH - l, a, TENGAH + l - 1, b], fill=atas + (255,)); d.rectangle([TENGAH - l, b + 1, TENGAH + l - 1, b + t], fill=tuple(int(c * .5) for c in atas) + (255,))
-        d.line([TENGAH - l, b, TENGAH + l - 1, b], fill=tuple(min(255, int(c * 1.18)) for c in atas) + (255,))
-        rng = np.random.default_rng(i + 3); x = TENGAH - l + 40
-        while x < TENGAH + l - 20: d.line([x, b - (8 if i < 2 else 0), x, b + t], fill=tuple(int(c * .42) for c in atas) + (255,)); x += int(rng.integers(58, 96))
-    # Lempeng di puncak undakan.
-    i = 2; l = lebar - 52; a, b = y0 + 16, y1 - 42; g = lantai(l * 2 - 2, b - a - 1, (176, 161, 128)); o.paste(g, (TENGAH - l + 1, a + 1))
+    """Altar tiga undakan, dengan kaki timbangan tepat di tengah puncaknya, dari bahan aulanya sendiri: tepi batu penutup dan muka bata dari tembok labirin, puncaknya ubin yang segaris dengan lantai."""
+    from aset_labirin import BANGUNAN, bidang, kotak
+    x0, y0, x1, y1 = kotak(1, 1); y0 += round((y1 - y0) * .4); MUKA = 14
+    bata = np.clip((np.asarray(BANGUNAN[0].crop((x0 + 5, y0 + 231, x1 - 5, y1 - 2)).resize((88, MUKA), Image.BOX)).astype(float) - 128) * 1.12 + 128, 0, 255) * .8
+    puncak = np.asarray(ubin(LEBAR, UNDAK + 140, (134, 121, 97)).convert("RGB")).astype(float); b = Image.new("RGBA", o.size); d = ImageDraw.Draw(b)
+    for k, alfa in ((7, 50), (3, 95)): d.rounded_rectangle([TENGAH - 172 - k, UNDAK - 38, TENGAH + 171 + k, UNDAK + 100 + k], 5, fill=(18, 12, 8, alfa))
+    o.alpha_composite(b)
+    for n, (l, a, z) in enumerate(((172, UNDAK - 62, UNDAK + 86), (158, UNDAK - 68, UNDAK + 60), (144, UNDAK - 74, UNDAK + 34))):    # setengah lebar, tepi belakang, tepi depan bidang atasnya
+        w, h = l * 2, z - a; m = np.zeros((h + 2, w + 2), bool); m[1:-1, 1:-1] = True; g = np.asarray(bidang(m, 11 + n).convert("RGB")).astype(float)[1:-1, 1:-1] * np.array((.98, .93, .84))
+        if n == 2: g[11:-11, 11:-11] = puncak[a + 11:z - 11, TENGAH - l + 11:TENGAH + l - 11]; g[11:13, 11:-11] *= .72; g[11:-11, 11:13] *= .8
+        else: g[10:-10, 10:-10] = np.array((104, 86, 62))
+        f = np.zeros((h + MUKA, w, 3)); f[:h] = g; f[h:] = np.tile(bata, (1, w // 88 + 2, 1))[:, n * 31:n * 31 + w]; f[h - 1] = (206, 170, 112); f[h] *= .45; f[-3:] *= .8
+        f[0] = f[-1] = HITAM[:3]; f[:, 0] = f[:, -1] = HITAM[:3]
+        if n: q = Image.new("RGBA", o.size); ImageDraw.Draw(q).rectangle([TENGAH - l - 3, a + 6, TENGAH + l + 2, z + MUKA + 4], fill=(18, 12, 8, 95)); o.alpha_composite(q)    # bayangan ke undakan di bawahnya
+        # Pinggirnya gompal: gigitan kecil di sepanjang tepi dan sudut yang patah, bergaris gelap mengikuti bentuknya.
+        T = h + MUKA; isi = np.ones((T, w), bool); rng = np.random.default_rng(21 + n); K = lambda q: isi.__setitem__(q, False)
+        for u, v in ((0, 0), (0, 1), (1, 0), (1, 1)):
+            for k in range(3): p = int(rng.integers(3 - k, 6 - k)); K((slice(k, k + 1) if not u else slice(T - k - 1, T - k), slice(0, p) if not v else slice(w - p, w)))
+        for _ in range(w // 26): x, p = int(rng.integers(8, w - 14)), int(rng.integers(2, 6)); e = rng.random() < .5; K((slice(0, 1) if e else slice(T - 1, T), slice(x, x + p))); K((slice(1, 2) if e else slice(T - 2, T - 1), slice(x + 1, x + p - 1)))
+        for _ in range(T // 16): y, p = int(rng.integers(8, T - 12)), int(rng.integers(2, 6)); e = rng.random() < .5; K((slice(y, y + p), slice(0, 1) if e else slice(w - 1, w))); K((slice(y + 1, y + p - 1), slice(1, 2) if e else slice(w - 2, w - 1)))
+        t = np.pad(isi, 1); garis = isi & ~(t[:-2, 1:-1] & t[2:, 1:-1] & t[1:-1, :-2] & t[1:-1, 2:]); f[garis] = HITAM[:3]
+        q = Image.new("RGBA", o.size); q.paste(Image.fromarray(np.dstack([np.clip(f, 0, 255), isi * 255]).astype(np.uint8), "RGBA"), (TENGAH - l, a)); o.alpha_composite(q)
+
+
+def ubin(w, h, dasar=(122, 111, 91), S=44, KIRI=178, ATAS=1262):
+    """Seluruh lantai aula: satu ubin = satu petak labirin = satu dorongan. Nada, noda, dan retaknya sama dengan `lantai` di aset_hisab; tidak selang-seling."""
+    acak = random.Random(5); rng = np.random.default_rng(5); o = np.zeros((h, w, 3), float); dasar = np.array(dasar)
+    for y in range(ATAS % S - S, h, S):
+        for x in range(KIRI % S - S, w, S):
+            a, b, p, q = max(0, x), min(w, x + S), max(0, y), min(h, y + S); c = dasar * acak.uniform(.94, 1.05); o[p:q, a:b] = c
+            o[p:p + 1, a:b] = c * 1.13; o[p:q, a:a + 1] = c * 1.08; o[max(p, y + S - 2):q, a:b] = c * .7; o[p:q, max(a, x + S - 2):b] = c * .7
+            if q - p < S or b - a < S: continue
+            for _ in range(acak.randrange(2, 5)): u, v = acak.randrange(a, b - 2), acak.randrange(p, q - 2); o[v, u:min(u + acak.randrange(1, 5), b - 2)] *= acak.choice((.88, 1.09))
+            if acak.random() < .2:                                                              # retak dari tepi ubin
+                u, v = acak.randrange(a + 8, b - 8), p
+                while v < q - 3 and a < u < b - 3 and acak.random() < .94: o[v, u] *= .55; v += 1; u += acak.choice((-1, 0, 0, 1))
+    k = Image.fromarray((rng.random((h // 45 + 2, w // 45 + 2)) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC); o *= (.89 + .19 * np.round(np.asarray(k) / 255 * 5) / 5)[..., None]
+    return Image.fromarray(np.dstack([np.clip(o, 0, 255), np.full((h, w), 255)]).astype(np.uint8), "RGBA")
 
 
 def aula(ukuran=(LEBAR, TINGGI)):
-    o = lantai(*ukuran, (122, 111, 91)); undakan(o); return o
+    o = ubin(*ukuran); undakan(o); return o
 
 
 def cahaya(o):
     """Tepi tenggelam dalam gelap, tengahnya disorot. Di permainan ini lapisan sendiri."""
     a = np.asarray(o.convert("RGB")).astype(float); y, x = np.mgrid[0:a.shape[0], 0:a.shape[1]]
-    r = np.hypot((x - TENGAH) / 470, (y - UNDAK - 40) / 400); t = np.clip(1.5 - r * .98, .16, 1.22)
-    lorong = .74 - np.abs(x - TENGAH) / 620; t = np.where(y > UNDAK, np.maximum(t, np.clip(lorong, .2, 1)), t)   # lorong panjang menuju timbangan tetap terbaca
+    r = np.hypot((x - TENGAH) / 580, (y - UNDAK - 40) / 400); t = np.clip(1.5 - r * .98, .16, 1.22)
+    lorong = .8 - np.abs(x - TENGAH) / 1700; t = np.where(y > UNDAK, np.maximum(t, np.clip(lorong, .2, 1)), t)   # lorong panjang menuju timbangan tetap terbaca
     a *= t[..., None] * np.array((1.04, .99, .9)); return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).convert("RGBA")
 
 
@@ -137,7 +164,7 @@ def pasang():
     palang, piring, tiang = timbangan()
     for n, g in (("mizan-palang", palang), ("mizan-piring", piring), ("mizan-tiang", tiang), ("mizan-pilar", pilar())): g.save(OUT / f"{n}.png", optimize=True); print(n, g.size)
     o = aula()
-    for y in BARIS:
+    for y in [k for k in BARIS if k < 1262]:
         for x in (sisi(y), TENGAH * 2 - sisi(y)):
             c = Image.new("RGBA", o.size); l = -1 if x < TENGAH else 1
             ImageDraw.Draw(c).polygon([(x - l * 42, y - 1), (x + l * 42, y - 60), (x + l * 70, y - 44), (x + l * 70, y + 9), (x - l * 34, y + 9)], fill=(16, 12, 8, 135)); o.alpha_composite(c)

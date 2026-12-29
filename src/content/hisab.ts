@@ -82,12 +82,28 @@ export const PAGES: Record<string, Page> = {
 /** Lembar percakapan wajib selalu ada; yang opsional baru ada kalau orangnya dulu diajak bicara. Lembar Ibu selalu terakhir. */
 const ORDER = ['teman', 'bartender', 'sunyi', 'pulang', 'telepon', 'pucat', 'tetangga', 'anak', 'bos', 'ibu'] as const;
 export const leaves = (deeds: Record<string, unknown>): string[] => ORDER.filter((k) => PAGES[k]!.deed in deeds);
-export const INTRO: Say[] = [
-  n('Sunyi. Rak-rak ini penuh catatan, dan semuanya tentang satu orang.', 'Silence. These shelves are full of records, all about one person.'),
-  s('asep', 'Ini... semuanya tentang gue?', 'Is this... all about me?'),
-];
+/** Obrolan opsional: tetap dihitung di bulatan, penagih, dan Mizan, tapi lembarnya cuma terbalik cepat supaya Hisab tidak kepanjangan. */
+const BRIEF: readonly string[] = ['sunyi', 'pulang', 'telepon', 'pucat'];
+export const opened = (deeds: Record<string, unknown>): string[] => leaves(deeds).filter((k) => !BRIEF.includes(k));
+export const SKIM = n('Lembar lain terbalik cepat. Obrolan sekilas di klub pun tercatat.', 'More pages flick past. Even the brief talks at the club are written down.');
 export const BEFORE: Say[] = [n('Kitab ini memuat semua yang pernah Asep perbuat. Ia harus membacanya sendiri.', 'This book holds everything Asep ever did. He must read it himself.')];
 export const MISSION = l('Buka kitabnya', 'Open the book');
+/** Jalan ke kitab: membawa api dari obor ke obor. Teka-tekinya karangan sendiri, tanpa makna agama. */
+export const FIRE = {
+  open: [
+    n('Gelap sekali. Pintu ke kitab baru terbuka kalau semua obor di sini menyala.', 'It is so dark. The way to the book opens only when every torch in here is lit.'),
+  ],
+  wind: [
+    n('Di sini ada angin. Dan mangkuk yang retak tidak menyala lama.', 'There is wind in here. And the cracked bowls do not burn for long.'),
+  ],
+  /** Obor tangan: diangkat, lalu ditaruh lagi. Apinya hanya berkurang selama dibawa. */
+  take: l('Angkat', 'Pick up'), drop: l('Taruh', 'Put down'),
+  bare: l('Butuh sesuatu buat bawa apinya.', 'I need something to carry the fire with.'),
+  mission: l('Nyalakan semua obor', 'Light every torch'),
+  out: l('Yah, mati. Ambil lagi, deh.', 'It went out. Let’s get some more.'),
+  fade: l('Keburu padam! Harus lari, satu sisi dulu baru pindah.', 'Too slow! I have to run, and finish one side before the other.'),
+  blown: l('Ketiup angin! Harus nunggu reda.', 'The wind blew it out! I have to wait for it to stop.'),
+};
 /** Perasaan tidak enak selagi menjelajah. */
 export const UNEASY = [l('Kok... kayak ada yang bisik-bisik?', 'Is... someone whispering?'), l('Jangan nengok ke belakang, Sep.', 'Don’t look back, Sep.'), l('Lampunya kenapa kedip-kedip, sih?', 'Why does the light keep flickering?')];
 

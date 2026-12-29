@@ -49,33 +49,18 @@ def bingkai_emas(o, k):
 
 
 def peta():
-    o = lantai(720, 540); bingkai_emas(o, (24, 116, 695, 516)); dinding(o, 0, 720, 0); o.save(OUT / "hisab1.png", optimize=True)
-    o = lantai(600, 480); bingkai_emas(o, (24, 116, 575, 456)); dinding(o, 0, 600, 0); o.paste(lengkung, (260, 0))
-    for x in (241, 340): o.paste(tiang, (x, 0))
-    g = Image.new("RGBA", o.size); d = ImageDraw.Draw(g)
-    for i in range(5): d.polygon([(272 - i * 3, 100), (328 + i * 3, 100), (372 + i * 16, 330 + i * 12), (228 - i * 16, 330 + i * 12)], fill=(255, 246, 214, 11)); o = Image.alpha_composite(o, g); g = Image.new("RGBA", o.size); d = ImageDraw.Draw(g)
+    # Ruang kitab di utara, lorong panjang, lalu dua ruang gelap berobor (letaknya di src/game/flame.ts, perabotnya di tools/aset_teka.py).
+    o = lantai(1280, 2850); dinding(o, 0, 1280, 0); o.save(OUT / "hisab1.png", optimize=True)
+    # Ruang penagihan: ruangnya 600x480, gambarnya melebar DX dan DY ke luar supaya layar lebar tidak pernah kosong.
+    DX, DY = 340, 100; o = lantai(1280, 720); bingkai_emas(o, (DX + 24, DY + 116, DX + 575, DY + 456)); dinding(o, 0, 1280, DY); o.paste(lantai(1280, DY, (30, 44, 66)), (0, 0)); ImageDraw.Draw(o).line([0, DY - 1, 1280, DY - 1], fill=(10, 16, 28, 255))
+    o.paste(lengkung, (DX + 260, DY))
+    for x in (241, 340): o.paste(tiang, (DX + x, DY))
+    g = Image.new("RGBA", o.size); d = ImageDraw.Draw(g); T = lambda *q: [(DX + x, DY + y) for x, y in q]
+    for i in range(5): d.polygon(T((272 - i * 3, 100), (328 + i * 3, 100), (372 + i * 16, 330 + i * 12), (228 - i * 16, 330 + i * 12)), fill=(255, 246, 214, 11)); o = Image.alpha_composite(o, g); g = Image.new("RGBA", o.size); d = ImageDraw.Draw(g)
     o.save(OUT / "hisab2.png", optimize=True)
 
 
 def benda():
-    # Mimbar besar: tatakan batunya dilebarkan dari yang ada, kitabnya tertutup lalu terbuka.
-    m = np.asarray(S.crop((212, 138, 268, 201))).copy(); yy, xx = np.mgrid[:63, :56]
-    m[~(((xx >= 2) & (xx <= 53) & (yy >= 3) & (yy <= 61)) & ~((yy > 37) & ((xx < 3) | (xx > 52))))] = 0
-    batu = m.copy(); batu[4:30, 6:50] = batu[31:32, 28:29]; a = Image.fromarray(batu); dudukan = Image.new("RGBA", (112, 63))
-    dudukan.paste(a.crop((0, 0, 18, 63)), (0, 0)); dudukan.paste(a.crop((38, 0, 56, 63)), (94, 0)); dudukan.paste(a.crop((18, 0, 38, 63)).resize((76, 63), 0), (18, 0))
-    o = Image.new("RGBA", (224, 76))
-    for i in range(2):
-        g = Image.new("RGBA", (112, 76)); g.paste(dudukan, (0, 13), dudukan); d = ImageDraw.Draw(g)
-        d.rectangle([12, 6, 99, 44], fill=(62, 34, 30, 255)); d.rectangle([13, 7, 98, 41], fill=(112, 66, 46, 255)); d.line([(13, 7), (98, 7)], fill=(156, 100, 68, 255))
-        if i:
-            for x0, x1 in ((16, 54), (57, 95)):
-                d.rectangle([x0, 4, x1, 38], fill=(196, 160, 112, 255)); d.rectangle([x0, 3, x1, 35], fill=(250, 238, 204, 255))
-                for y in range(9, 32, 4): d.line([(x0 + 5, y), (x1 - 5 - y % 7, y)], fill=(206, 172, 122, 255))
-            d.rectangle([54, 4, 57, 38], fill=(198, 166, 120, 255))
-        else:
-            d.rectangle([17, 11, 94, 37], outline=(206, 160, 84, 255)); d.rectangle([20, 14, 91, 34], outline=(150, 104, 58, 255)); d.polygon([(55, 17), (63, 24), (55, 31), (47, 24)], fill=(222, 178, 94, 255)); d.polygon([(55, 20), (59, 24), (55, 28), (51, 24)], fill=(112, 66, 46, 255))
-        o.paste(g, (112 * i, 0))
-    o.save(OUT / "mimbar.png", optimize=True)
     # Kitab terbuka dari dekat, dan satu lembar yang dibalik.
     W, H = 420, 174; o = Image.new("RGBA", (W, H)); d = ImageDraw.Draw(o)
     d.rounded_rectangle([0, 0, W - 1, H - 1], 5, fill=(44, 24, 24, 255)); d.rounded_rectangle([2, 2, W - 3, H - 4], 4, fill=(112, 66, 46, 255)); d.line([(6, 3), (W - 7, 3)], fill=(156, 100, 68, 255))

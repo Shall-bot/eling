@@ -25,12 +25,13 @@ def samping(f, b, i):
     k = np.zeros_like(d); k[:28] = f(7)[:28]; tempel(d, np.roll(np.roll(k, 2 + tekan, 0), 1, 1)); return d
 
 def tegak(f, b, i, belakang):
-    """Ke depan: menunduk ke benda di bawah, tangan di atasnya. Ke belakang: punggung condong, tangan terangkat ke benda di depannya."""
+    """Ke depan: menunduk ke benda di bawah, tangan di atasnya. Ke belakang: punggung condong, tangan lurus ke benda di depannya."""
     g = b["garis"]; asal = f((4 if belakang else 1) + (i // 2) if i % 2 == 0 and not belakang else (4 + i // 2 if i % 2 == 0 else 3 if belakang else 0)).copy(); tekan = i % 2; turun = 1 + tekan
     asal[30:45, :13] = 0; asal[30:45, 27:] = 0
     d = np.zeros((H, W, 4), np.uint8); d[43:] = asal[43:]; badan = np.zeros_like(d); badan[28:43] = asal[28:43]; kepala = np.zeros_like(d); kepala[:30] = asal[:30]
     if belakang:
-        for s in (-1, 1): p, e, t = (19.5 + s * 6.4, 34 + turun), (19.5 + s * 11.4, 34.4 + turun), (19.5 + s * 14, 28.4 + tekan); J.bagian(d, [t, (t[0], t[1] - 1)], (3.8, 3.4), J.KULIT, g); J.bagian(d, [p, e, (t[0] - s * .3, t[1] + 2.6)], (5.2, 5, 4.4), b["baju"], g, b["lipat"])
+        # Kedua tangan lurus ke benda di depannya: dari belakang yang tampak hanya lengan bajunya, telapaknya tertutup kepala.
+        for s in (-1, 1): J.bagian(d, [(19.5 + s * 5.6, 33.6 + turun), (19.5 + s * 8.4, 35 + turun - tekan * .6), (19.5 + s * 8, 28 + turun)], (4.8, 4.4, 3.8), b["baju"], g, b["lipat"])
         tempel(d, np.roll(badan, turun, 0)); tempel(d, np.roll(kepala, turun, 0)); return d
     tempel(d, np.roll(badan, turun, 0))
     for s in (-1, 1): p, e, t = (19.5 + s * 7, 33.4 + turun), (19.5 + s * 9.6, 38 + turun), (19.5 + s * 6, 43.2 + tekan * .6); J.bagian(d, [t, (t[0] - s * .8, t[1] + .6)], (4, 3.6), J.KULIT, g); J.bagian(d, [p, e, (t[0] + s * 1.2, t[1] - 1.8)], (5.2, 5, 4.4), b["baju"], g, b["lipat"])

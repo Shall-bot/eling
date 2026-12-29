@@ -36,7 +36,6 @@ export abstract class Padang extends World {
   protected override readonly skin = 'asep-putih';
   protected override readonly carry: boolean = true;
   protected override readonly charted: string = '#e2c68f';
-  protected override readonly chartView: number = 700;
   /** 1 = matahari baru didekatkan, 3 = paling dekat. */
   protected abstract readonly stage: 1 | 2 | 3;
   /** Matahari sudah di tempatnya sejak awal area, tanpa adegan turun. */
@@ -59,6 +58,7 @@ export abstract class Padang extends World {
   /** 0 = kamera biasa padang, 1 = sejauh-jauhnya. */
   protected far = { v: 0 };
 
+  protected override readonly bigSign = true;
   protected override readonly reach = 1.5;
 
   constructor(key: string, wide = W) { super(key, wide, H); }
@@ -72,7 +72,7 @@ export abstract class Padang extends World {
     this.lay();
     this.puddle = this.add.image(0, 0, 'keringat', 0).setOrigin(0.5, 0.5).setVisible(false);
     this.crest = this.add.triangle(0, 0, 0, 0, 12, 0, 6, 8, 0xffd675).setStrokeStyle(2, 0x2a1c10).setDepth(9400).setVisible(false);
-    this.arrow = this.add.triangle(0, 0, 0, 0, 0, 14, 11, 7, 0xffd675).setStrokeStyle(2, 0x2a1c10).setDepth(9400).setVisible(false);
+    this.arrow = this.add.triangle(0, 0, 0, 0, 0, 22, 17, 11, 0xffd675).setStrokeStyle(2, 0x2a1c10).setDepth(9400).setVisible(false);
     this.heat = this.add.rectangle(0, 0, this.W, H, 0xffc890).setOrigin(0).setDepth(9600).setBlendMode(Phaser.BlendModes.MULTIPLY);
     this.glare = this.add.image(0, 0, 'matahari').setOrigin(0.5, 0).setDepth(9690);
     this.sun = this.add.image(0, 0, 'api1', 0).setOrigin(0.5, 0).setDepth(9700);

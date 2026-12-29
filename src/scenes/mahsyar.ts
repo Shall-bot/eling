@@ -90,9 +90,19 @@ export class CrowdScene extends Padang {
     await this.step(realmIntro(3, true));
     if (this.introOnly) { await this.rest(500); return this.quit(); }
     await this.dawn(CROWD.open, false);
+    await this.follow();
     this.hud.layer.hidden = false;
     this.hud.mission(CROWD.mission);
     this.busy = false;
+  }
+
+  /** Tanpa kata: kamera hanyut bersama satu arus sampai tanah lapang berikutnya, lalu menunjukkan seberangnya. */
+  private async follow(): Promise<void> {
+    const e = this.edges.find((q) => q.from === this.flow.start)!, a = node(e.from), [ux, uy] = STEP[e.d];
+    await this.pointOut({ x: a.x + ux * (HALF + 14), y: a.y + uy * (HALF + 14) }, 30, 700, 500);
+    await this.sweep(node(e.to), 1500);
+    await this.pointOut(node(this.flow.goal), 30, 1900);
+    await this.sweep(this.pos, 1700); this.watch = null;
   }
 
   protected override walked(): void {
@@ -213,16 +223,21 @@ export class SweatScene extends Padang {
   private cellAt(p: Part, x: number, y: number): Cell { return { c: Math.floor((x - OX) / CELL), r: Math.floor((y - p.oy) / CELL) }; }
   private here(p: Part): Cell { const at = this.cellAt(p, this.pos.x, this.pos.y - 2); return { c: Phaser.Math.Clamp(at.c, 0, p.yard.cols - 1), r: Phaser.Math.Clamp(at.r, 0, p.yard.rows - 1) }; }
 
-  protected blocked(x: number, y: number): boolean {
+  /** Di peta kecil benda tampak sebesar aslinya, tanpa jarak badan Asep. */
+  protected override drawn(x: number, y: number): boolean { return this.blocked(x, y, 0); }
+  protected blocked(x: number, y: number, fat = 7): boolean {
     if (x < OX + 6 || x > OX + WIDE - 6 || y > END - 2 || y < TOP - 72) return true;
     if (y < TOP - 8) return Math.abs(x - W / 2) > 120;
-    for (const px of [x - 7, x + 7]) for (const py of [y - 5, y]) { const p = this.partAt(py), { c, r } = this.cellAt(p, px, py); if (p.yard.inside(c, r) && !p.yard.free(c, r)) return true; }
+    for (const px of [x - fat, x + fat]) for (const py of [y - fat * 0.7, y]) { const p = this.partAt(py), { c, r } = this.cellAt(p, px, py); if (p.yard.inside(c, r) && !p.yard.free(c, r)) return true; }
     return false;
   }
 
   protected async story(): Promise<void> {
     this.hud.layer.hidden = false;
-    await this.dawn([...SWEAT.open, ...SWEAT.depth[this.form], ...SWEAT.idea]);
+    await this.dawn([...SWEAT.open, ...SWEAT.depth[this.form]]);
+    // Tanpa kata: batunya, genangan yang harus dipijak, lalu tujuan di atas.
+    const low = this.parts[1], rock = low.yard.crates.flatMap((c) => c ? [this.spot(low, c)] : []).sort((a, b) => Math.abs(a.x - W / 2) - Math.abs(b.x - W / 2))[0]!, pool = POOLS.lower.findIndex((r) => r.includes('~'));
+    await this.explain([[rock, 30], [{ x: W / 2, y: LOW + pool * CELL + 18 }, 10], [{ x: W / 2, y: TOP - 62 }, 30]]);
     this.hud.mission(SWEAT.mission);
     this.busy = false;
   }
@@ -422,17 +437,14 @@ export class BeamScene extends Padang {
   private async tour(): Promise<void> {
     const home = this.home(), start = this.mid(-1, this.light.from), end = this.mid(this.cols, this.light.to);
     this.watch = { ...home };
-    await this.glide({ x: start.x + 60, y: start.y + 20 }, 900); this.ping(start);
+    await this.sweep({ x: start.x + 60, y: start.y + 20 }, 900); this.cue(start);
     await this.step(this.say(BEAM.start));
-    for (const k of [...this.lamps.keys()].sort((a, b) => cellOf(a)[0] - cellOf(b)[0] || cellOf(b)[1] - cellOf(a)[1])) { const p = this.mid(...(cellOf(k) as [number, number])); await this.glide({ x: p.x + 40, y: p.y + 20 }, 650); this.ping(p); await this.rest(330); }
-    await this.glide({ x: end.x + 70, y: end.y }, 800); this.ping(end);
+    for (const k of [...this.lamps.keys()].sort((a, b) => cellOf(a)[0] - cellOf(b)[0] || cellOf(b)[1] - cellOf(a)[1])) { const p = this.mid(...(cellOf(k) as [number, number])); await this.sweep({ x: p.x + 40, y: p.y + 20 }, 650); this.cue(p); await this.rest(330); }
+    await this.sweep({ x: end.x + 70, y: end.y }, 800); this.cue(end);
     await this.step(this.say(BEAM.goal));
-    await this.glide(home, 900);
+    await this.sweep(home, 900);
     this.watch = null;
   }
-  private async glide(to: Point, ms: number): Promise<void> { const t = this.calm ? 1 : ms; this.tweens.add({ targets: this.watch, x: to.x, y: to.y, duration: t, ease: 'Sine.inOut' }); await this.rest(t + 80); }
-  /** Lingkaran yang melebar di benda yang sedang ditunjukkan. */
-  private ping(p: Point): void { for (const wait of [0, 260]) { const c = this.add.circle(p.x, p.y - 6, 16).setStrokeStyle(3, 0xfff2b8).setDepth(9350).setScale(0.6).setAlpha(0); this.tweens.add({ targets: c, scale: 2.1, alpha: { from: 1, to: 0 }, delay: wait, duration: 760, onComplete: () => c.destroy() }); } }
 
   protected override async meet(n: Npc): Promise<void> {
     if (this.lit) return;

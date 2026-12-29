@@ -1,22 +1,27 @@
 import type Phaser from 'phaser';
 import { playMusic, sfx } from '../core/audio';
 import { deedsForm, persist, save } from '../core/store';
-import { HIDE, HUGE, INTRO, LEAVE, LIFT, MISSION, MUM, resultFor, WEIGH, loads, verdict, type Load } from '../content/mizan';
+import { ball, HIDE, HUGE, INTRO, LIFT, MISSION, MUM, MAZE, resultFor, WEIGH, loads, verdict, type Load } from '../content/mizan';
+import { MAZES } from '../game/gerbang';
+import { Labirin } from '../game/labirin';
 import type { Point } from '../game/path';
-import { World, type Npc } from '../game/world';
+import type { Npc } from '../game/world';
 import { gloom, realmIntro } from '../ui/gt';
 
 /** Ukurannya sama dengan tools/aset_mizan.py: tengah aula, kaki timbangan, engsel palang, dan jarak gantungan piringan dari engsel. */
-const MID = 540, FOOT = 384, HUB = { x: MID - 0.5, y: FOOT - 157 }, ARM = 82.5, HANG = 1;
+const MID = 640, FOOT = 384, HUB = { x: MID - 0.5, y: FOOT - 157 }, ARM = 82.5, HANG = 1;
 /** Undakan yang dinaiki Asep, dan tempatnya berdiri saat menaruh amal. */
-const DAIS = { x0: MID - 172, x1: MID + 172, y0: FOOT - 66, y1: FOOT + 68 }, FRONT = DAIS.y1 + 15, STAND = FOOT + 14;
-const PILLARS = [150, 350, 550, 750, 950, 1150, 1350].flatMap((y) => { const x = y < 900 ? 96 : 330; return [{ x, y }, { x: MID * 2 - x, y }]; }), SPEED = 92, TILT = 7.5;
+const DAIS = { x0: MID - 172, x1: MID + 172, y0: FOOT - 78, y1: FOOT + 96 }, FRONT = DAIS.y1 + 15, STAND = FOOT + 14;
+const PILLARS = [[150, 150], [350, 150], [550, 150], [750, 150], [950, 150], [1150, 150]].flatMap(([y, x]: number[]) => { if (!x || !y) return []; return [{ x, y }, { x: MID * 2 - x, y }]; }), SPEED = 92, TILT = 7.5;
 const RAD = Math.PI / 180;
+/** Tepi selatan aula; di bawahnya labirin. */
+const HALL = MAZES[1].top, FIRST = MAZES[0].top;
 
 /** Amal yang dibawa Asep dari Hisab mengitarinya sampai ke timbangan, naik sendiri ke piringannya, lalu timbangannya bergerak. */
-export class MizanScene extends World {
+export class MizanScene extends Labirin {
   protected override readonly skin = 'asep-putih';
   protected override readonly charted = '#8b7a5a';
+  protected override readonly bigSign = true;
   private beam!: Phaser.GameObjects.Image;
   /** Piringan kiri untuk yang gelap, kanan untuk yang terang. */
   private pans: Phaser.GameObjects.Image[] = [];
@@ -28,9 +33,15 @@ export class MizanScene extends World {
   /** Amal yang masih mengitari Asep, dan yang sudah di atas piringan. */
   private motes: { s: Phaser.GameObjects.Sprite; it: Load; free: boolean }[] = [];
   private laid: { s: Phaser.GameObjects.Sprite; side: number; at: Point }[] = [];
+  /** Kedua labirin sudah dilewati. */
+  private across = false;
+  private level = 0;
+  protected readonly words = MAZE;
   private dark = 0.1;
   private darkNow = 0.1;
-  constructor() { super('mizan', MID * 2, 1420); }
+  /** Kamera jauh lebih mundur dari alam biasa, supaya aulanya terasa luas. */
+  protected override readonly reach = 1.65;
+  constructor() { super('mizan', MID * 2, 2882); }
 
   protected build(): void {
     this.cameras.main.setBackgroundColor('#0a0806');
@@ -43,31 +54,36 @@ export class MizanScene extends World {
     this.rays = [0, 1, 2, 3].map((i) => this.add.polygon(0, 0, [MID - 60 + i * 11, 0, MID + 60 - i * 11, 0, MID + 175 - i * 26, FOOT + 16, MID - 175 + i * 26, FOOT + 16], 0xffe2a0, 0.05).setOrigin(0).setDepth(9000));
     // Bisa didekati dari sepanjang sisi depan undakan.
     this.npcs.push({ who: 'timbangan', x: MID, y: DAIS.y1, sprite: this.add.sprite(MID, DAIS.y1, 'bola', 0).setVisible(false), reach: 60, side: 0.45, tall: 46, verb: WEIGH });
+    this.layMaze();
   }
 
-  protected override goalNpc(): Npc | null { return this.npcs[0]!; }
-
+  protected override goalNpc(): Npc | null { return this.across ? this.npcs[0]! : null; }
   protected blocked(x: number, y: number): boolean {
+    if (y > HALL - 4) return this.across || y > this.H - 10 || this.mazeBlocks(x, y);
     return x < 30 || x > this.W - 30 || y < 120 || y > this.H - 10 || (x > DAIS.x0 - 9 && x < DAIS.x1 + 9 && y > DAIS.y0 - 2 && y < DAIS.y1 + 7)
       || PILLARS.some((q) => Math.abs(x - q.x) < 50 && y > q.y - 66 && y < q.y + 6);
+  }
+
+  protected override drawn(x: number, y: number): boolean {
+    if (y > HALL) return this.mazeDrawn(x, y);
+    return x < 6 || x > this.W - 6 || (x > DAIS.x0 && x < DAIS.x1 && y > DAIS.y0 && y < DAIS.y1) || PILLARS.some((q) => Math.abs(x - q.x) < 42 && y > q.y - 64 && y < q.y);
   }
 
   protected reset(): void {
     this.tweens.killAll();
     [...this.motes, ...this.laid].forEach((q) => q.s.destroy()); this.motes = []; this.laid = [];
     this.npcs[0]!.reach = 60;
-    this.pos = { x: MID, y: 1290 };
+    this.across = false; this.level = 0; this.hud.layer.classList.add('sepi'); this.resetMaze(); this.walker?.refresh(); this.hud.hint(null);
+    this.pos = { x: MID, y: 2836 };
     this.tilt = { deg: 0, speed: 0, aim: 0 };
     this.dark = this.darkNow = 0.1;
     this.pillars.forEach((p) => p.setTint(p.y < 200 || p.y > 900 ? 0x8a8074 : 0xb8ac9a)); this.rays.forEach((r) => r.setAlpha(1));
-    this.motes = loads(save.deeds, save.lost, save.burden).items.map((it) => ({ it, free: false, s: this.add.sprite(0, 0, 'bola', this.ball(it)) }));
+    this.motes = loads(save.deeds, save.lost, save.burden).items.map((it) => ({ it, free: false, s: this.add.sprite(0, 0, 'bola', ball(it)) }));
   }
-
-  /** Ukuran bola kebalikan dari beratnya: yang berat justru kecil. */
-  private ball(it: Load): number { return (it.good ? 0 : 3) + (it.weight >= 2 ? 0 : it.weight === 1 ? 1 : 2); }
 
   /** Mengetuk timbangan atau undakannya di mana pun = pergi menimbang. */
   protected override tapThing(p: Point): boolean {
+    if (!this.across) return this.tapRock(p);
     const n = this.npcs[0]!;
     if (!n.reach || Math.abs(p.x - MID) > 172 || p.y < FOOT - 195 || p.y > DAIS.y1 + 4) return false;
     this.goThen({ x: MID, y: FRONT }, () => this.run(this.meet(n)));
@@ -82,10 +98,25 @@ export class MizanScene extends World {
     this.stand();
     await this.rest(500);
     this.watch = null;
-    await this.rest(1700); // kamera menyusuri lorong sampai ke Asep
+    await this.rest(2400); // kamera menyusuri lorong sampai ke Asep
     this.hud.layer.hidden = false;
     await this.step(this.say(INTRO));
-    this.hud.mission(MISSION); this.busy = false;
+    await this.tour();
+    this.hud.mission(MAZE.mission); this.busy = false;
+  }
+
+  /** Tanpa kata: pemicu merah yang kosong, lalu gerbang merah yang masih tertutup. */
+  private async tour(): Promise<void> {
+    const { gate, button } = this.sight(0, 'b');
+    for (const [p, lift, ms] of [[button, 24, 1500], [gate, 60, 1200]] as const) { await this.sweep(p, ms); this.cue(p, lift); sfx('taruh'); await this.rest(1300); }
+    await this.sweep(this.pos, 1300); this.watch = null;
+  }
+
+  protected override walked(): void {
+    if (this.busy || this.across) return;
+    if (!this.level && this.pos.y < FIRST - 14) { this.level = 1; this.fresh(); }
+    if (this.pos.y > HALL - 14) return;
+    this.across = true; this.fresh(); this.hud.layer.classList.remove('sepi'); this.walker.refresh(); this.hud.mission(MISSION);
   }
 
   /** Asep naik ke depan timbangan, lalu amalnya naik satu per satu: yang ringan beruntun, yang paling berat, dan soal Ibu terakhir. */
@@ -184,7 +215,6 @@ export class MizanScene extends World {
   /** Urusan timbangannya selesai: cahayanya padam, lalu langsung pindah alam. */
   private async depart(): Promise<void> {
     this.feel('');
-    await this.step(this.say(LEAVE));
     this.dark = 0.8;
     this.tweens.add({ targets: this.rays, alpha: 0, duration: 900 });
     await this.rest(1000);
@@ -209,11 +239,12 @@ export class MizanScene extends World {
     const ring = this.motes.filter((m) => !m.free);
     ring.forEach((m, i) => {
       const a = (i / ring.length) * Math.PI * 2 + (this.calm ? 0 : time / 2600);
-      m.s.setPosition(Math.round(this.pos.x + Math.cos(a) * 46), Math.round(this.pos.y - 20 + Math.sin(a) * 20)).setDepth(this.pos.y + (Math.sin(a) > 0 ? 1 : -1));
+      m.s.setPosition(Math.round(this.pos.x + Math.cos(a) * 46), Math.round(this.pos.y - 20 + Math.sin(a) * 20)).setDepth(this.pos.y + (Math.sin(a) > 0 ? 1 : -1)).setAlpha(this.across ? 1 : 0.32); // samar di labirin, supaya batu dan tombolnya terlihat
     });
     this.darkNow += (this.dark - this.darkNow) * (1 - Math.exp(-dt * 2.5));
     gloom.style.opacity = this.darkNow.toFixed(2);
-    const p = this.toScreen(this.watch ? MID : this.pos.x, this.watch ? HUB.y + 90 : this.pos.y - 18);
+    this.hud.murmurAt(this.headOf('asep')); this.mazeFrame(time, dt);
+    const p = this.toScreen(this.watch ? (this.watch.y > 600 ? this.watch.x : MID) : this.pos.x, this.watch ? (this.watch.y > 600 ? this.watch.y : HUB.y + 90) : this.pos.y - 18);
     gloom.style.setProperty('--gx', `${Math.round(p.x)}px`); gloom.style.setProperty('--gy', `${Math.round(p.y)}px`);
   }
 }

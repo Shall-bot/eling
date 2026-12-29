@@ -1,6 +1,6 @@
 /**
  * Halaman berpetak berisi barang yang bisa didorong. Aturannya murni, tanpa gambar, supaya tiap teka-teki bisa diuji selalu punya jawaban.
- * Peta: '.' lantai, '#' penghalang tetap, 'o' peti, '~' air (peti yang masuk menjadi pijakan).
+ * Peta: '.' lantai, '#' penghalang tetap, 'o' peti (1-3 = peti yang sejak awal menindih tombol, lihat gerbang.ts), '~' air (peti yang masuk menjadi pijakan).
  */
 export interface Cell { c: number; r: number }
 export type Step = 'slide' | 'sink';
@@ -9,7 +9,7 @@ export class Yard {
   crates: (Cell | null)[] = [];
   private filled = new Set<number>();
   private readonly start: Cell[] = [];
-  private readonly map: readonly string[];
+  readonly map: readonly string[];
   private readonly keep: readonly Cell[];
   readonly cols: number;
   readonly rows: number;
@@ -18,7 +18,7 @@ export class Yard {
   constructor(map: readonly string[], keep: readonly Cell[] = []) {
     this.map = map; this.keep = keep;
     this.cols = map[0]!.length; this.rows = map.length;
-    map.forEach((row, r) => [...row].forEach((ch, c) => { if (ch === 'o') this.start.push({ c, r }); }));
+    map.forEach((row, r) => [...row].forEach((ch, c) => { if ('o123'.includes(ch)) this.start.push({ c, r }); }));
     this.reset();
   }
 
@@ -57,8 +57,8 @@ export class Yard {
 }
 
 export interface Push { i: number; dc: number; dr: number; stand: Cell }
-/** Jawaban dengan dorongan paling sedikit, atau null. Dipakai uji otomatis dan alat pencari teka-teki. */
-export function solve(yard: Yard, player: Cell, done: (y: Yard) => boolean, limit = 60000): Push[] | null {
+/** Jawaban dengan dorongan paling sedikit, atau null. `still` = peti yang tidak usah digeser, supaya pencariannya cepat. Dipakai uji otomatis dan alat pencari teka-teki. */
+export function solve(yard: Yard, player: Cell, done: (y: Yard, at: Cell) => boolean, limit = 60000, still: (i: number) => boolean = () => false): Push[] | null {
   const first = yard.snapshot(), key = (s: string, reach: Set<number>) => `${[...JSON.parse(s)[0]].map((p: Cell | null) => (p ? p.r * 100 + p.c : -1)).sort().join()}|${JSON.parse(s)[1].sort()}|${Math.min(...reach)}`;
   let queue: { s: string; at: Cell; path: Push[] }[] = [{ s: first, at: player, path: [] }];
   const seen = new Set<string>();
@@ -66,12 +66,12 @@ export function solve(yard: Yard, player: Cell, done: (y: Yard) => boolean, limi
     for (let n = 0; n < queue.length && n < limit; n++) {
       const { s, at, path } = queue[n]!;
       yard.restore(s);
-      if (done(yard)) return path;
+      if (done(yard, at)) return path;
       const reach = yard.reach(at), count = yard.crates.length;
       for (let i = 0; i < count; i++) for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
         yard.restore(s);
         const p = yard.crates[i];
-        if (!p) continue;
+        if (!p || still(i)) continue;
         const stand = { c: p.c - dc, r: p.r - dr };
         if (!yard.inside(stand.c, stand.r) || !reach.has(stand.r * yard.cols + stand.c)) continue;
         const step = yard.push(i, dc, dr);

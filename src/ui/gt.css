@@ -42,6 +42,7 @@ button.utama:hover { background: #ffd675; }
 [data-device=pad] .balik kbd::before { content: 'Y'; } [data-device=pad] .petunjuk kbd::before { content: 'X'; }
 [data-device=touch] .ulang kbd { display: none; }
 .petunjuk { background: #f0c25a; color: #2a1c10; }
+.petunjuk:hover { background: #ffd675; }
 .lapis .jeda { margin-left: auto; width: 48px; height: 48px; padding: 0; display: grid; place-items: center; background: var(--kertas); border: 3px solid var(--tepi); border-radius: 10px; box-shadow: inset 0 0 0 2px #fffaf0, 0 4px 0 #1a10188c; }
 .lapis .jeda:active { transform: translateY(2px); box-shadow: inset 0 0 0 2px #fffaf0, 0 2px 0 #1a10188c; }
 .jeda::before { content: ''; width: 13px; height: 18px; background: linear-gradient(90deg, var(--tepi) 5px, #0000 5px 8px, var(--tepi) 8px); }
@@ -96,11 +97,13 @@ button.utama:hover { background: #ffd675; }
 .joy { position: absolute; inset: 0; touch-action: none; }
 .joy-base { position: fixed; width: 116px; height: 116px; margin: -58px; border-radius: 50%; background: #0b1c2680; border: 3px solid #f6edd866; opacity: 0; }
 .joy.on .joy-base { opacity: 1; }
+.joy.lari .joy-base { border-color: var(--emas, #ffcf5a); } /* jempol ditarik jauh = lari */
 .joy i { position: absolute; inset: 30px; border-radius: 50%; background: #f6edd8cc; }
 .aksi { position: absolute; right: max(26px, env(safe-area-inset-right)); bottom: max(26px, env(safe-area-inset-bottom)); width: 92px; height: 92px; border-radius: 50%; display: none; opacity: .45; padding: 0; }
 .aksi.bisa { opacity: 1; background: #f0c25a; color: #2a1c10; }
 [data-device=touch] .aksi { display: block; }
 [data-device=touch] .ajak { display: none; }
+.lapis.diam .ajak { display: none; } /* sudah tahu cara menaruh obor: tulisannya tidak menempel terus di atas Asep */
 .lapis:has(~ .maju) .aksi, .lapis.sepi .aksi { visibility: hidden; } /* saat dialog, ketuk di mana saja */
 
 .bantu { position: absolute; left: 50%; bottom: 7vh; transform: translateX(-50%); width: max-content; max-width: 88vw; background: var(--gelap); border-radius: 8px; padding: .5em 1em .6em; text-align: center; text-wrap: balance; }

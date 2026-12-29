@@ -7,7 +7,7 @@ const MOVE: Record<string, [number, number]> = {
   ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0],
   ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
 };
-/** Tombol arah yang sama ditekan dua kali = lari, sampai semua tombol arah dilepas. */
+/** Lari. Keyboard: tombol arah yang sama ditekan dua kali, sampai semua dilepas. Joystick sentuh: jempol ditarik jauh melewati lingkarannya. Gamepad: tahan B atau RT. */
 export const dash = { on: false };
 const TWICE = 400;
 let lastKey = '', lastAt = -Infinity;
@@ -90,7 +90,7 @@ function touchArea(root: HTMLElement, tap: Tap): HTMLElement {
   const base = area.firstElementChild as HTMLElement;
   const knob = base.firstElementChild as HTMLElement;
   let id = -1, ox = 0, oy = 0, dragged = false;
-  const R = 46, SLOP = 12;
+  const R = 46, SLOP = 12, FAR = R * 1.7;
   area.addEventListener('pointerdown', (e) => {
     if (id !== -1 || e.button !== 0) return;
     id = e.pointerId; ox = e.clientX; oy = e.clientY; dragged = false;
@@ -108,11 +108,13 @@ function touchArea(root: HTMLElement, tap: Tap): HTMLElement {
     base.style.left = `${ox}px`; base.style.top = `${oy}px`;
     area.classList.add('on');
     knob.style.transform = `translate(${dx * k}px,${dy * k}px)`;
+    dash.on = d > FAR; area.classList.toggle('lari', dash.on);
     stick = d < 10 ? [0, 0] : [(dx * k) / R, (dy * k) / R];
   });
   const end = (e: PointerEvent) => {
     if (e.pointerId !== id) return;
     if (e.type === 'pointerup' && e.pointerType !== 'mouse' && !dragged) tap(ox, oy);
+    if (e.pointerType !== 'mouse') { dash.on = false; area.classList.remove('lari'); }
     id = -1; stick = [0, 0]; mouse.held = false; knob.style.transform = ''; area.classList.remove('on');
   };
   area.addEventListener('pointerup', end);
@@ -146,6 +148,8 @@ export function readMove(): [number, number] {
       if (Math.hypot(ax, ay) > 0.25) { x += ax; y += ay; }
       x += (now.has(15) ? 1 : 0) - (now.has(14) ? 1 : 0);
       y += (now.has(13) ? 1 : 0) - (now.has(12) ? 1 : 0);
+      const sprint = (q: Set<number>) => q.has(1) || q.has(7);
+      if (sprint(now)) dash.on = true; else if (sprint(padHeld)) dash.on = false;
       if (fresh(0)) onAct();
       if (fresh(3)) press('.balik'); if (fresh(2)) press('.petunjuk');
       if (fresh(9)) onPause();

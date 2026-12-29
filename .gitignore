@@ -5,3 +5,6 @@ dist/
 mockup/
 __pycache__/
 *.log
+
+.vercel
+.env*

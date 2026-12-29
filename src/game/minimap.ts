@@ -4,7 +4,7 @@ const DARK = '#17190f';
 /** Garis tepi: warna tanahnya sendiri, lebih gelap. */
 const shade = (hex: string) => `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * 0.56)).join()})`;
 
-/** Tanda di peta: kuning untuk tujuan, atau warna lain lewat `tint`. */
+/** Tanda di peta: "!" kuning untuk tujuan, atau warna lain lewat `tint`. */
 export type Mark = Point & { tint?: string };
 /** Peta kecil seperti di Guardian Tales: hanya tempat yang bisa dilewati, diwarnai polos senada dengan latar tempatnya. Asep (titik merah) selalu di tengah dan petanya yang bergeser; tujuan ditandai "!" kuning. */
 export class MiniMap {

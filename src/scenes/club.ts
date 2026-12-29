@@ -170,10 +170,12 @@ export class ClubScene extends World {
     return new Promise((done) => this.tweens.add({ targets: this.pos, x, y, duration: 1500, onComplete: () => { this.stand(); done(); } }));
   }
 
-  protected blocked(x: number, y: number): boolean {
-    const hit = (bx: number, by: number, bw: number, bh: number) => x + 8 > bx && x - 8 < bx + bw && y > by && y - 6 < by + bh;
+  /** Di peta kecil benda tampak sebesar aslinya, tanpa jarak badan Asep. */
+  protected override drawn(x: number, y: number): boolean { return this.blocked(x, y, 0); }
+  protected blocked(x: number, y: number, fat = 8): boolean {
+    const hit = (bx: number, by: number, bw: number, bh: number) => x + fat > bx && x - fat < bx + bw && y > by && y - fat * 0.75 < by + bh;
     if (x < 9 || x > W - 9 || y > H - 4) return true;
-    return SOLID.some((b) => hit(...b)) || this.npcs.some((n) => hit(n.x - 9, n.y - 7, 18, 8));
+    return SOLID.some((b) => hit(...b)) || fat > 0 && this.npcs.some((n) => hit(n.x - 9, n.y - 7, 18, 8));
   }
 
   protected override walked(dist: number): void {

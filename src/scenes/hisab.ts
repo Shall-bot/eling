@@ -1,11 +1,15 @@
+import type { Mark } from '../game/minimap';
 import { plain } from '../game/faces';
 import type Phaser from 'phaser';
 import { musicAt, playMusic, sfx } from '../core/audio';
 import { deedsForm, persist, save } from '../core/store';
-import { BEFORE, CLAIMS, INTRO, LIGHTS, MISSION, OPEN, PAGES, REACT, RECEIVE, SETTLE, UNEASY, leaves, type Answer, type Claim, type Light, type Page } from '../content/hisab';
+import { BEFORE, CLAIMS, LIGHTS, MISSION, OPEN, PAGES, REACT, RECEIVE, SETTLE, SKIM, FIRE, UNEASY, leaves, opened, type Answer, type Claim, type Light, type Page } from '../content/hisab';
+import { ball, loads, type Load } from '../content/mizan';
 import { t } from '../core/i18n';
 import type { Say, Who } from '../content/club';
 import type { Point } from '../game/path';
+import { AISLE, blowing, BURN, DOOR, fanAt, FUEL, HALLS_LIT, inside, LECTERN, rising, SHELF, solid, TALL, TOUCH, walled, WIDE, type Gust, type Torch } from '../game/flame';
+import { Night } from '../game/night';
 import { Leaf } from '../game/lembar';
 import { World, type Npc } from '../game/world';
 import { cover, gloom, realmIntro } from '../ui/gt';
@@ -14,14 +18,21 @@ type Box = readonly [number, number, number, number];
 
 /** Detik mulai dan lamanya orang berbisik di dalam musik (sama dengan tools/suara_hisab.py), dan lama efek bisikannya. */
 const MURMURS = [[40, 4.2]] as const, WHISPER = 3600;
+interface Mote { s: Phaser.GameObjects.Sprite; it: Load; free: boolean }
 type Glance = 'front' | 'right' | 'left' | 'back';
 
 /** Bagian bersama ruang Hisab: gelap yang berkedip, bisikan, dan mulut yang terkunci. */
 abstract class Ruang extends World {
   protected override readonly skin = 'asep-putih';
   protected override readonly carry = true;
+  /** Sejauh kamera Mizan. */
+  protected override readonly reach = 1.65;
+  /** Berapa piksel gambarnya melebar ke luar ruangan. */
+  protected readonly spill: Point = { x: 0, y: 0 };
   protected override readonly charted: string | null = '#4a6890';
   protected walls: Box[] = [];
+  /** Bola amal yang mengitari Asep, sama dengan yang nanti dibawanya ke Mizan. */
+  protected motes: Mote[] = [];
   private seal!: Phaser.GameObjects.Rectangle;
   /** Gelapnya ruangan sekarang dan yang dituju. */
   protected dark = 0.5;
@@ -35,15 +46,18 @@ abstract class Ruang extends World {
 
   protected build(): void {
     this.cameras.main.setBackgroundColor('#0b1424');
-    this.add.image(0, 0, this.scene.key).setOrigin(0).setDepth(-20);
+    this.add.image(-this.spill.x, -this.spill.y, this.scene.key).setOrigin(0).setDepth(-20);
     this.seal = this.add.rectangle(0, 0, 13, 4, 0xf4e2ae).setStrokeStyle(1, 0x6b4a24).setVisible(false);
     this.turned = this.add.sprite(0, 0, 'menoleh').setOrigin(0.5, 1).setVisible(false);
     this.lay();
   }
   protected abstract lay(): void;
 
+  protected mote(it: Load, x: number, y: number, free: boolean): Mote { const m = { it, free, s: this.add.sprite(x, y, 'bola', ball(it)).setDepth(9050) }; this.motes.push(m); return m; }
+
   protected reset(): void {
     this.tweens.killAll();
+    this.motes.forEach((m) => m.s.destroy()); this.motes = [];
     this.flicker = 0; this.dark = this.darkNow = 0.5;
     this.seal.setVisible(false); this.turned.setVisible(false); this.asep.setVisible(true);
     this.whispered = -WHISPER; this.glance = 'front';
@@ -52,6 +66,19 @@ abstract class Ruang extends World {
 
   protected blocked(x: number, y: number): boolean {
     return x < 14 || x > this.W - 14 || y < 108 || y > this.H - 8 || this.walls.some(([a, b, c, d]) => x > a - 9 && x < c + 9 && y > b - 2 && y < d + 6);
+  }
+
+  /** Tempat bola ke-`i` di lingkarannya. Jaraknya merapat pelan saat jumlahnya berubah. */
+  private orbit(i: number, time: number): Point {
+    const all = this.motes.filter((m) => m.s.visible && !m.free || m === this.motes[i]), a = (all.indexOf(this.motes[i]!) / all.length) * Math.PI * 2 + (this.calm ? 0 : time / 2600);
+    return { x: this.pos.x + Math.cos(a) * 46, y: this.pos.y - 20 + Math.sin(a) * 20 };
+  }
+  /** Bola keluar dari satu titik, melengkung, lalu ikut mengitari Asep. */
+  protected join(m: Mote, duration = 950): void {
+    const from = { x: m.s.x, y: m.s.y }, at = { t: 0 }, i = this.motes.indexOf(m);
+    m.s.setDepth(9700).setScale(0.2);
+    this.tweens.add({ targets: at, t: 1, duration: this.calm ? 1 : duration, ease: 'Sine.inOut', onComplete: () => { m.free = false; m.s.setScale(1); },
+      onUpdate: () => { const p = this.orbit(i, this.time.now), t = at.t; m.s.setPosition(from.x + (p.x - from.x) * t, from.y + (p.y - from.y) * t - Math.sin(Math.PI * t) * 26).setScale(Math.min(1, 0.2 + t * 2)); } });
   }
 
   protected whisper(): void { sfx('bisik'); this.whispered = this.time.now; }
@@ -87,6 +114,7 @@ abstract class Ruang extends World {
   protected override frame(time: number, dt: number): void {
     this.hud.murmurAt(this.headOf('asep'));
     this.listen(time);
+    this.motes.forEach((m, i) => { if (!m.free) { const p = this.orbit(i, time); m.s.setPosition(Math.round(p.x), Math.round(p.y)).setDepth(this.pos.y + (p.y > this.pos.y - 20 ? 1 : -1)); } });
     this.seal.setPosition(Math.round(this.pos.x), Math.round(this.pos.y) - 24).setDepth(this.pos.y + 1);
     this.flicker = Math.max(0, this.flicker - dt / 1.6);
     this.darkNow += (this.dark - this.darkNow) * (1 - Math.exp(-dt * 4));
@@ -97,13 +125,23 @@ abstract class Ruang extends World {
   }
 }
 
-/** Kitab dari dekat: letaknya di ruangan, tepat di atas Asep yang berdiri di depan mimbar. */
-const BOOK = { x: 150, y: 152, w: 420, h: 174 }, SPINE = BOOK.x + BOOK.w / 2, STAND = { x: SPINE, y: 394 };
+/** Kitab dari dekat: letaknya di ruangan, tepat di atas Asep yang berdiri di depan altar. */
+const BOOK = { x: WIDE / 2 - 210, y: LECTERN - 214, w: 420, h: 174 }, SPINE = BOOK.x + BOOK.w / 2, STAND = { x: SPINE, y: LECTERN + 28 };
+/** Altar kitab: setengah lebarnya dan seberapa jauh ke belakang. */
+const ALTAR = { half: 104, deep: 66 };
+/** Seberapa dekat kameranya saat kitab dibuka, supaya tulisannya terbaca. */
+const CLOSE = 1.65;
+/** Satu lubang angin: dua petak rak yang berisi kipas dan gulungan angin yang turun darinya. */
+interface Vent { g: Gust; fans: Phaser.GameObjects.Sprite[]; puffs: Phaser.GameObjects.Image[] }
 /** Gambar kejadian di lembar kanan. */
 const PICTURE = { x: SPINE + 9, y: BOOK.y + 24, w: 180, h: 126 };
 const INK = 8;
 /** Halaman kiri dan kanan di dalam kitab-besar.png, dan kerapatan salinan halaman kiri yang ikut terbawa saat dibalik. */
 const PAGE = { w: 199, h: 154, left: 11, right: 210, top: 9 }, RES = 3, PLAIN = 0xffffff, DARK = 0xb9a7b4;
+/** Berapa kali apinya mati sebelum petunjuk ditawarkan. */
+const PATIENCE = 5;
+/** Satu obor: apinya, cahayanya, dan sampai kapan menyala (0 = mati). */
+interface Flare { t: Torch; fire: Phaser.GameObjects.Sprite; glow: Phaser.GameObjects.Image; size: number; until: number }
 /** Satu kitab besar: lembarannya dibalik satu per satu, dan Asep menjawab tiap kejadian. */
 export class Hisab1 extends Ruang {
   private book!: Phaser.GameObjects.Image;
@@ -117,13 +155,64 @@ export class Hisab1 extends Ruang {
   private face!: Phaser.GameObjects.Sprite;
   private disc!: Phaser.GameObjects.Arc;
   private card: { parts: (Phaser.GameObjects.Image | Phaser.GameObjects.Rectangle)[]; host: Phaser.GameObjects.Sprite; hostAt: Point; asepAt: Point } | null = null;
-  constructor() { super('hisab1', 720, 540); }
+  protected override readonly bigSign = true;
+  /** Teka-teki api: obor dan pintu tiap ruang, ruang yang sedang dimainkan, dan api di tangan Asep (detik yang tersisa). */
+  private flares: Flare[][] = [];
+  /** Dua daun tiap pintu, dan cahaya yang masuk lewat selanya. */
+  private doors: { leaves: Phaser.GameObjects.Image[]; light: Phaser.GameObjects.Rectangle; spill: Phaser.GameObjects.Image }[] = [];
+  private vents: Vent[][] = [];
+  /** Obor di lorong menuju kitab, dan mana yang sudah menyala. */
+  private lane: { at: Point; fire: Phaser.GameObjects.Sprite; glow: Phaser.GameObjects.Image; on: boolean }[] = [];
+  private brand!: Npc;
+  private held = false;
+  /** Sampai kapan ajakan "Taruh" tampil; hanya sesudah pertama kali mengangkat (0 = belum pernah). */
+  private shown = 0;
+  private night!: Night;
+  private closeUp = false;
+  private open = [false, false];
+  private hall = -1;
+  private fuel = 0;
+  private torch!: Phaser.GameObjects.Sprite;
+  private torchGlow!: Phaser.GameObjects.Image;
+  private lost = 0;
+  private told = { out: false, blown: false, bare: false, fade: false };
+  /** Petunjuk: ambil api dari sini, bawa ke sana. */
+  private clue: [Point, Flare] | null = null;
+  private clock = 0;
+  constructor() { super('hisab1', WIDE, TALL); }
 
   protected lay(): void {
-    const { x } = STAND, y = 366;
-    this.add.ellipse(x, y - 1, 124, 18, 0x050a16, 0.5).setDepth(-6);
-    this.walls.push([x - 50, y - 30, x + 50, y - 2]);
-    this.npcs.push({ who: 'kitab', x, y, sprite: this.add.sprite(x, y, 'mimbar', 0).setOrigin(0.5, 1).setDepth(y), reach: 58, side: 0.6, tall: 82, verb: OPEN });
+    if (!this.anims.exists('api')) this.anims.create({ key: 'api', frames: 'api', frameRate: 11, repeat: -1 });
+    const flame = (x: number, y: number) => { const f = this.add.sprite(x, y, 'api').setOrigin(0.5, 1); return this.calm ? f : f.play({ key: 'api', startFrame: Math.floor(x) % 8 }); };
+    const glow = (x: number, y: number, w = 150) => this.add.image(x, y, 'cahaya-api').setDisplaySize(w, w * 0.55).setBlendMode('ADD').setDepth(-9);
+    const post = (t: Point, cracked = false) => { this.add.image(t.x, t.y + 5, 'tiang-hisab', cracked ? 1 : 0).setOrigin(0.5, 1).setDepth(t.y); return { glow: glow(t.x, t.y, 210), fire: flame(t.x, t.y - 48).setDepth(t.y + 1) }; };
+    const shelves = (all: readonly Box[]) => all.forEach(([a, , c, d]) => { this.add.image(a, d, `rak${c - a}`).setOrigin(0, 1).setDepth(d); this.add.rectangle(a, d, c - a, 6, 0x070c18, 0.4).setOrigin(0).setDepth(-10); });
+    const mid = (DOOR[0] + DOOR[1]) / 2;
+    HALLS_LIT.forEach((h, i) => {
+      this.add.image(0, h.door, 'sekat').setOrigin(0, 1).setDepth(h.door);
+      this.doors.push({
+        light: this.add.rectangle(mid, h.door, 2, SHELF - 16, 0xffedb8, 0.85).setOrigin(0.5, 1).setDepth(h.door - 2),
+        spill: this.add.image(mid, h.door + 8, 'cahaya-api').setBlendMode('ADD').setDepth(-9),
+        leaves: [0, 1].map((k) => this.add.image(mid, h.door, 'pintu', k).setOrigin(k ? 0 : 1, 1).setDepth(h.door - 1)),
+      });
+      shelves(h.shelves);
+      this.vents[i] = h.gusts.map((g) => ({ g,
+        fans: fanAt(g).map((x) => this.add.sprite(x, g.box[1] - 14, 'kipas', 0).setOrigin(0.5, 1).setDepth(g.box[1] + 0.5)),
+        puffs: Array.from({ length: 6 }, () => this.add.image(0, 0, 'hembus').setDepth(8960).setVisible(false)) }));
+      this.add.image(h.fire.x, h.fire.y + 3, 'tungku').setOrigin(0.5, 1).setDepth(h.fire.y); glow(h.fire.x, h.fire.y, 230);
+      for (const k of [-9, 0, 9]) flame(h.fire.x + k, h.fire.y - 19 + (k ? 0 : 2)).setDepth(h.fire.y + 1).setScale(k ? 1.1 : 1.5);
+      this.flares[i] = h.torches.map((t) => { const p = post(t, t.short); return { t, until: 0, size: p.glow.scaleX, ...p }; });
+    });
+    shelves(AISLE.shelves);
+    this.lane = AISLE.torches.map((at) => ({ at, on: false, ...post(at) }));
+    this.torchGlow = glow(0, 0, 150); this.torch = flame(0, 0);
+    this.night = new Night(this);
+    const { x } = STAND, y = LECTERN;
+    this.add.ellipse(x, y - 1, ALTAR.half * 2 + 22, 22, 0x050a16, 0.5).setDepth(-6);
+    this.walls.push([x - ALTAR.half, y - ALTAR.deep, x + ALTAR.half, y - 2]);
+    this.npcs.push({ who: 'kitab', x, y, sprite: this.add.sprite(x, y, 'altar-kitab', 0).setOrigin(0.5, 1).setDepth(y), reach: 58, side: 0.4, tall: 122, verb: OPEN });
+    this.brand = { who: 'obor', x: 0, y: 0, sprite: this.add.sprite(0, 0, 'obor-tangan', 0).setOrigin(0.5, 1), reach: 34, tall: 16, verb: FIRE.take };
+    this.npcs.push(this.brand);
     this.book = this.add.image(BOOK.x, BOOK.y, 'kitab-besar').setOrigin(0).setDepth(9500);
     [this.pageL, this.pageR] = [PAGE.left, PAGE.right].map((x) => this.add.image(BOOK.x, BOOK.y, 'kitab-besar').setOrigin(0).setCrop(x, PAGE.top, PAGE.w, PAGE.h).setDepth(9500.5)) as [Phaser.GameObjects.Image, Phaser.GameObjects.Image];
     this.copy = this.textures.exists('halaman') ? this.textures.get('halaman') as Phaser.Textures.CanvasTexture : this.textures.createCanvas('halaman', PAGE.w * RES, PAGE.h * RES)!;
@@ -140,38 +229,230 @@ export class Hisab1 extends Ruang {
   protected override reset(): void {
     super.reset();
     this.closeCard();
-    this.pos = { x: STAND.x, y: 512 };
+    this.pos = { x: STAND.x, y: TALL - 36 }; this.closeUp = false;
+    this.hall = -1; this.fuel = this.lost = 0; this.clue = null; this.told = { out: false, blown: false, bare: false, fade: false }; this.open = [false, false]; this.walker?.refresh();
+    this.flares.flat().forEach((f) => { f.until = 0; }); this.lane.forEach((q) => { q.on = false; }); this.doors.forEach((_, i) => this.slide(i, 0));
+    this.dark = 0; this.held = false; this.shown = 0; this.settle(HALLS_LIT[0]!.rest); this.night.set(0.52, true);
+    this.hud.hint(null);
     this.spread.forEach((p) => p.setVisible(false)); this.leaves.forEach((q) => q.show(false)); this.witness.setVisible(false);
-    const n = this.npcs[0]!; n.sprite.setFrame(0); n.reach = 58;
+    const n = this.npcs[0]!; n.sprite.setFrame(0); n.reach = 0;
   }
 
-  protected override goalNpc(): Npc | null { return this.npcs[0]!; }
+  protected override goalNpc(): Npc | null { return this.open[1] ? this.npcs[0]! : null; }
+  /** Peta kecil: "!" di obor tangan selama tergeletak. Tiang apinya sendiri sudah tergambar sebagai benda (`solid`). */
+  protected override marks(): Mark[] { return this.held || this.open[this.hall] || !HALLS_LIT[this.hall] ? super.marks() : [{ x: this.brand.x, y: this.brand.y }]; }
 
   protected async story(): Promise<void> {
     this.hud.layer.hidden = true;
     playMusic('hisab');
+    this.watch = { x: STAND.x, y: LECTERN - 30 }; this.cam = this.camTarget();
     await this.step(realmIntro(4, true));
-    this.hud.layer.hidden = false;
     this.stand();
-    await this.step(this.say(INTRO));
-    this.hud.mission(MISSION);
+    await this.enter(0);
+  }
+
+  /** Kamera ke satu benda, lalu menunjuknya. */
+
+  /** Masuk satu ruang berobor. Kamera turun melewati rak-rak ke pintunya, lalu ke satu tiang; di ruang berikutnya hanya angin dan mangkuk retaknya. */
+  private async enter(hall: number): Promise<void> {
+    this.busy = true; this.halt(); this.stand();
+    const h = HALLS_LIT[hall]!;
+    this.hall = hall; this.fuel = this.lost = 0; this.clue = null; this.hud.hint(null); this.hud.mission(null); this.dark = 0.1;
+    this.held = false; this.settle(h.rest); this.brand.reach = 34;
+    if (hall) {
+      const [a, b, c, d] = h.gusts[0]!.box;
+      await this.pointOut({ x: (a + c) / 2, y: (b + d) / 2 }, 40, 1100, 300);
+      await this.pointOut(h.torches.find((t) => t.short)!, 80, 1100, 200);
+      await this.step(this.say(FIRE.wind));
+    } else {
+      await this.pointOut({ x: STAND.x, y: h.door }, 70, 2200, 200);
+      await this.step(this.say(FIRE.open));
+      await this.pointOut(h.torches[0]!, 80, 800, 500);
+    }
+    await this.sweep(this.pos, 900);
+    this.watch = null; this.hud.layer.hidden = false; this.hud.mission(FIRE.mission); this.busy = false;
+  }
+
+  /** Obor tangan tergeletak di satu tempat. */
+  private settle(p: Point): void { Object.assign(this.brand, { x: p.x, y: p.y, tall: 16, verb: FIRE.take }); }
+  /** Angkat obornya, atau taruh di samping Asep. */
+  private grab(): void {
+    this.held = !this.held; sfx('taruh');
+    if (this.held) { this.brand.tall = 52; this.brand.verb = FIRE.drop; if (!this.shown) this.shown = this.clock + 3; this.walked(); return; }
+    const x = [16, -16, 0].map((d) => this.pos.x + d).find((q) => !this.blocked(q, this.pos.y + 1)) ?? this.pos.x;
+    this.settle({ x, y: this.pos.y + 3 });
+  }
+
+  private lit(f: Flare): boolean { return f.until > this.clock; }
+
+  protected override walked(): void {
+    if (this.busy) return;
+    if (this.open[1]) for (const q of this.lane) if (!q.on && Math.abs(q.at.y - this.pos.y) < 120) { q.on = true; if (q.at.x < STAND.x) sfx('kobar'); }
+    if (this.hall === 0 && this.open[0] && this.pos.y < HALLS_LIT[0]!.door - SHELF - 4) return this.run(this.enter(1));
+    const h = HALLS_LIT[this.hall]; if (!h || this.open[this.hall]) return;
+    const near = (p: Point, r = TOUCH) => Math.hypot(p.x - this.pos.x, p.y + 6 - this.pos.y) < r, all = this.flares[this.hall]!;
+    if (!this.held) { if (near(h.fire, TOUCH + 8) && !this.told.bare) { this.told.bare = true; this.hud.murmur(FIRE.bare); } return; }
+    if (near(h.fire, TOUCH + 8)) return this.kindle();
+    const f = all.find((q) => near(q.t)); if (!f) return;
+    if (this.lit(f)) { if (!f.t.short) return this.kindle(); if (this.fuel <= 0) return this.kindle(); }
+    if (this.fuel <= 0) return;
+    const fresh = !this.lit(f);
+    f.until = f.t.short ? this.clock + BURN : Infinity;
+    if (!fresh) return;
+    this.kindle(true); this.clue = null; sfx('kobar');
+    if (all.every((q) => this.lit(q))) this.run(this.unlock());
+  }
+  /** Api di tangan jadi penuh lagi. */
+  private kindle(quiet = false): void { if (this.fuel <= 0 && !quiet) sfx('taruh'); this.fuel = FUEL; }
+
+  private async unlock(): Promise<void> {
+    this.busy = true; this.halt(); this.stand(); this.hud.hint(null); this.hud.mission(null);
+    const i = this.hall, y = HALLS_LIT[i]!.door;
+    this.flares[i]!.forEach((f) => { f.until = Infinity; }); if (this.held) this.grab(); this.fuel = 0; this.brand.reach = 0;
+    await this.sweep({ x: STAND.x, y: y - 6 }, 1100);
+    // Cahaya menyelinap di sela kedua daunnya, pintunya bergetar sebentar, lalu bergeser ke balik rak.
+    const at = { v: 0 }, turn = (v: number, duration: number, ease: string) => this.step(new Promise<void>((done) => { this.tweens.add({ targets: at, v, duration: this.calm ? 1 : duration, ease, onUpdate: () => this.slide(i, at.v), onComplete: () => done() }); }));
+    sfx('nyala'); await turn(0.05, 380, 'Sine.out');
+    await this.rest(260);
+    sfx('geser'); this.dust(y); await turn(1, 1500, 'Cubic.inOut');
+    await this.rest(450);
+    this.open[i] = true; this.walker.refresh();
+    if (i) { this.npcs[0]!.reach = 58; await this.sweep({ x: STAND.x, y: LECTERN - 6 }, 2600); this.cue({ x: STAND.x, y: LECTERN }, 126); await this.rest(900); this.hud.mission(MISSION); }
+    await this.sweep(this.pos, i ? 2200 : 900); this.watch = null;
     this.busy = false;
   }
+  /** Seberapa terbuka pintunya, 0 sampai 1. */
+  private slide(i: number, v: number): void {
+    const { leaves, light, spill } = this.doors[i]!, mid = STAND.x, w = 40 * v;
+    leaves[0]!.setX(mid - w); leaves[1]!.setX(mid + w);
+    light.setVisible(v > 0).setSize(Math.max(1, w * 2), SHELF - 16).setX(mid - w).setOrigin(0, 1).setAlpha(0.85 * (1 - v));
+    spill.setVisible(v > 0).setDisplaySize(60 + v * 160, 40 + v * 70).setAlpha(Math.min(1, v * 4));
+  }
+  private dust(y: number): void {
+    if (this.calm) return;
+    for (let k = 0; k < 12; k++) {
+      const side = k % 2 ? 1 : -1, p = this.add.circle(STAND.x + side * (8 + ((k * 17) % 34)), y + 2, 3 + (k % 3), 0x9fb0c8, 0.5).setDepth(y + 2);
+      this.tweens.add({ targets: p, x: p.x + side * 16, y: y - 6 - (k % 4) * 4, scale: 2, alpha: 0, delay: k * 90, duration: 900, onComplete: () => p.destroy() });
+    }
+  }
+
+  /** Apinya mati di jalan, habis atau tertiup. */
+  private snuff(blown: boolean): void {
+    this.fuel = 0; const k = blown ? 'blown' : 'out';
+    if (!this.told[k]) { this.told[k] = true; this.hud.murmur(FIRE[k]); }
+    const puff = this.add.circle(this.torch.x, this.torch.y - 6, 4, 0xb8c0cc, 0.6).setDepth(this.torch.depth);
+    this.tweens.add({ targets: puff, y: puff.y - 18, alpha: 0, scale: 2, duration: 600, onComplete: () => puff.destroy() });
+    this.fail();
+  }
+  /** Setelah beberapa kali gagal, tombol petunjuknya muncul. */
+  private fail(): void {
+    if (++this.lost >= PATIENCE) this.hud.hint(() => { if (this.busy) return; this.clue = this.advise(); if (!this.held) this.cue(this.brand, 40); });
+  }
+  /** Obor berikutnya: yang awet dan terdekat dari api mana pun dulu, lalu mangkuk retaknya. */
+  private advise(): [Point, Flare] | null {
+    const h = HALLS_LIT[this.hall]!, all = this.flares[this.hall]!, foot = (p: Point) => ({ x: p.x, y: p.y + 14 });
+    const far = (a: Point, b: Point) => { let d = 0, p = a; for (const q of this.walker.to(a, b)) { d += Math.hypot(q.x - p.x, q.y - p.y); p = q; } return d; };
+    const from = [h.fire, ...all.filter((f) => this.lit(f) && !f.t.short).map((f) => f.t)], off = all.filter((f) => !this.lit(f));
+    // Mangkuk retak terakhir, menurut urutan keliling yang paling singkat dari tempat Asep.
+    const tour = (at: Point, left: Flare[]): [number, Flare[]] => left.map((f): [number, Flare[]] => { const [d, rest] = tour(foot(f.t), left.filter((q) => q !== f)); return [far(at, foot(f.t)) + d, [f, ...rest]]; }).sort((a, b) => a[0] - b[0])[0] ?? [0, []];
+    const next = off.some((f) => !f.t.short) ? off.filter((f) => !f.t.short) : tour(this.pos, off)[1].slice(0, 1);
+    const best = next.flatMap((f) => from.map((p) => ({ f, p, d: far(foot(p), foot(f.t)) }))).sort((a, b) => a.d - b.d)[0];
+    return best ? [best.p, best.f] : null;
+  }
+
+  /** Mengetuk altar = pergi membuka kitabnya; mengetuk tiang api atau tungku = berjalan ke kakinya. */
+  protected override tapThing(p: Point): boolean {
+    const altar = this.npcs[0]!;
+    if (altar.reach && Math.abs(p.x - altar.x) < ALTAR.half && p.y < altar.y + 4 && p.y > altar.y - 120) { this.goThen(STAND, () => this.run(this.meet(altar))); return true; }
+    const h = HALLS_LIT[this.hall]; if (!h) return false;
+    const q = this.open[this.hall] ? null : [h.fire, ...h.torches].find((t) => Math.abs(p.x - t.x) < 24 && p.y < t.y + 8 && p.y > t.y - 60);
+    if (!q) return false;
+    this.goThen({ x: q.x, y: q.y + 18 }, () => this.walked());
+    return true;
+  }
+
+  /** Api, cahaya, dan angin tiap saat. */
+  private burn(dt: number): void {
+    if (this.paused) return;
+    this.clock += dt;
+    const time = this.clock, blink = Math.sin(time * 16) > 0;
+    this.flares.flat().forEach((f) => {
+      // Di mangkuk retak apinya kecil sejak awal dan terus mengecil sampai padam.
+      if (f.until > 0 && f.until <= time) { f.until = 0; if (!this.told.fade) { this.told.fade = true; this.hud.murmur(FIRE.fade); } this.fail(); }
+      const on = this.lit(f), left = f.until - time, k = f.t.short ? 0.45 + 0.4 * Math.min(1, left / BURN) : 1;
+      f.fire.setVisible(on && !(left < 2 && blink)).setScale(1.8 * k);
+      f.glow.setVisible(f.fire.visible).setScale(f.size * k);
+      if (this.clue?.[1] === f && !on) f.glow.setVisible(blink).setScale(f.size * 0.7);
+    });
+    this.lane.forEach((q) => { q.fire.setVisible(q.on).setScale(1.8); q.glow.setVisible(q.on); });
+    const h = HALLS_LIT[this.hall], closed = !!h && !this.open[this.hall], b = this.brand;
+    this.vents.forEach((all, i) => all.forEach((q) => this.blow(q, time, i === this.hall && closed)));
+    if (this.held) { b.x = this.pos.x; b.y = this.pos.y; }
+    this.hud.layer.classList.toggle('diam', this.held && time > this.shown);
+    if (this.fuel > 0 && !this.busy) {
+      // Apinya hanya berkurang selama dibawa. Lari membuatnya cepat habis, jadi jarak tempuhnya tetap sama.
+      if (this.held) this.fuel -= dt * (this.running() ? 2 : 1);
+      // Di samping tungku atau obor yang awet, apinya tetap penuh: tempat menunggu angin reda.
+      const by = (p: Point, r: number) => Math.hypot(p.x - this.pos.x, p.y + 6 - this.pos.y) < r;
+      if (this.held && h && (by(h.fire, TOUCH + 8) || this.flares[this.hall]!.some((f) => this.lit(f) && !f.t.short && by(f.t, TOUCH)))) this.fuel = FUEL;
+      const blown = closed && h.gusts.some((g) => inside(g.box, b) && blowing(g, time));
+      if (blown || this.fuel <= 0) this.snuff(blown);
+    }
+    // Di tangan: di sisi depan badan saat menyamping, di sisi kanan saat menghadap depan atau belakang.
+    const left = this.asep.flipX ? -1 : 1, hx = this.held ? this.pos.x + (this.facing === 'side' && this.asep.anims.isPlaying ? 9 * left : 12) : b.x, top = this.held ? this.pos.y - 34 : b.y - 11;
+    b.sprite.setVisible(this.hall < 0 || closed || this.held).setFrame(this.held ? 1 : 0).setPosition(Math.round(hx), Math.round(this.held ? this.pos.y - 5 : b.y)).setDepth(this.held ? this.pos.y + 1 : b.y);
+    const on = this.fuel > 0 && b.sprite.visible, k = Math.max(0.35, this.fuel / FUEL);
+    this.torch.setVisible(on && !(this.fuel < 1.4 && blink)).setScale(0.5 + k * 0.7).setPosition(this.held ? hx : hx + 11, top + 5).setDepth(b.sprite.depth + 0.1);
+    this.torchGlow.setVisible(on).setScale((0.5 + k * 0.5) * 1.1).setPosition(b.x, b.y);
+    // Yang belum kena cahaya tetap gelap.
+    this.night.begin(this.cam);
+    HALLS_LIT.forEach((q, i) => { this.night.light(q.fire, 150); if (this.doors[i]!.spill.visible) this.night.light({ x: STAND.x, y: q.door }, 60 + this.doors[i]!.spill.alpha * 80); });
+    this.flares.flat().forEach((f) => { if (f.fire.visible) this.night.light(f.t, 78 * f.fire.scaleX); });
+    this.lane.forEach((q) => { if (q.on) this.night.light(q.at, 150); });
+    if (this.torch.visible) this.night.light(b, 60 + 60 * k);
+    this.night.light(this.pos, 70, 0.6); this.night.light({ x: STAND.x, y: LECTERN - 40 }, 250);
+    this.night.end(dt);
+  }
+
+  /** Kipasnya berputar lebih dulu, lalu gulungan angin turun menyapu lorong. */
+  private blow({ g, fans, puffs }: Vent, time: number, live: boolean): void {
+    const on = live && blowing(g, time), soon = live && rising(g, time), [, b, , d] = g.box;
+    fans.forEach((f) => f.setFrame(on || soon ? Math.floor(time * (on ? 22 : 9)) % 4 : 0));
+    puffs.forEach((p, i) => {
+      const t = (time * 1.25 + i / puffs.length) % 1, f = fans[i % 2]!, sway = this.calm ? 0 : Math.sin(time * 5 + i * 2) * 5;
+      p.setVisible(on).setPosition(Math.round(f.x + sway + (i % 3 - 1) * 9), Math.round(b - 34 + t * (d - b + 26))).setAlpha(Math.sin(Math.PI * t) * 0.8).setScale(0.7 + t * 0.45).setFlipX(i % 3 === 1);
+    });
+  }
+
+  protected override fit(): void { super.fit(); if (this.closeUp) { this.zoomPx = Math.round(this.zoomPx * CLOSE); this.cameras.main.setZoom(this.zoomPx); } }
+  /** Kamera mendekat ke kitab. Berhentinya di kelipatan bulat supaya gambarnya tetap tajam. */
+  private async closeIn(): Promise<void> {
+    const at = { z: this.zoomPx }, to = Math.round(this.zoomPx * CLOSE);
+    await this.step(new Promise<void>((done) => { this.tweens.add({ targets: at, z: to, duration: this.calm ? 1 : 1100, ease: 'Sine.inOut', onUpdate: () => { this.zoomPx = at.z; this.cameras.main.setZoom(at.z); }, onComplete: () => done() }); }));
+    this.closeUp = true; this.zoomPx = to; this.cameras.main.setZoom(to);
+  }
+
+  protected override blocked(x: number, y: number): boolean { return super.blocked(x, y) || walled(x, y, this.open); }
+  protected override drawn(x: number, y: number): boolean { return x < 6 || x > this.W - 6 || y < 96 || y > this.H - 4 || solid(x, y, this.open) || (Math.abs(x - STAND.x) < ALTAR.half && y > LECTERN - ALTAR.deep && y < LECTERN); }
 
   /** Buka kitabnya, lalu balik lembar demi lembar sampai habis. */
   protected override async meet(n: Npc): Promise<void> {
+    if (n === this.brand) return this.grab();
     this.hud.mission(null); n.reach = 0;
     this.focus = null;
     await this.guide(STAND.x, STAND.y);
     this.hud.map.hidden = true;
-    this.watch = { x: STAND.x, y: 319 };
+    this.watch = { x: STAND.x, y: LECTERN - 47 }; this.night.set(0);
+    await this.closeIn();
     n.sprite.setFrame(1);
     await this.step(this.say(BEFORE));
     this.dark = 0.2;
     this.book.setVisible(true).setAlpha(0).setY(BOOK.y + 30);
     this.tweens.add({ targets: this.book, alpha: 1, y: BOOK.y, duration: 420, ease: 'Sine.out' });
     await this.rest(620);
-    for (const [i, who] of leaves(save.deeds).entries()) {
+    const brief = leaves(save.deeds).length - opened(save.deeds).length;
+    for (const [i, who] of opened(save.deeds).entries()) {
+      if (who === 'ibu' && brief) await this.skim(brief);
       if (i % 2 && UNEASY[(i - 1) / 2] && who !== 'ibu') { if (i === 1) this.whisper(); this.flicker = 1; await this.step(this.say([{ who: 'asep', text: UNEASY[(i - 1) / 2]! }])); }
       await this.flip(who, !i);
       await this.read(who);
@@ -195,6 +476,18 @@ export class Hisab1 extends Ruang {
     this.fill(who);
     await this.step(this.leaves[0]!.turn(ms, 0, () => { this.closeCard(); this.pageR.setTint(tint).setVisible(true); }));
     await this.rest(120);
+  }
+
+  /** Lembar obrolan opsional tersibak begitu saja, tanpa ditanya satu per satu. */
+  private async skim(count: number): Promise<void> {
+    sfx('lembar');
+    this.trace(); this.leaves[0]!.lay(PLAIN);
+    this.tweens.killTweensOf(this.ink);
+    [this.disc, this.face, this.title, ...this.ink].forEach((p) => p.setVisible(false)); this.pageL.setTint(PLAIN);
+    await this.step(this.leaves[0]!.turn(this.calm ? 1 : 700, 0, () => { this.closeCard(); this.pageR.setTint(PLAIN).setVisible(true); }));
+    if (count > 1 && !this.calm) { this.trace(); await this.step(Promise.all(this.leaves.slice(0, count - 1).map((q, i) => q.turn(620, i * 170)))); }
+    for (const who of leaves(save.deeds).filter((k) => !opened(save.deeds).includes(k))) { this.earn(who); await this.rest(230); }
+    await this.step(this.say([SKIM]));
   }
 
   /** Salin halaman kiri yang sedang terlihat, untuk ditempel di sisi depan lembar yang dibalik. */
@@ -244,6 +537,12 @@ export class Hisab1 extends Ruang {
     else if (bad) { await this.gag([page.witness], REACT.gag, () => this.summon(page.need)); this.witness.setVisible(false); await this.step(this.say([REACT.released])); }
     else await this.step(this.say([pick === 0 ? REACT.glad : REACT.modest]));
     this.dark = 0.3;
+    this.earn(who);
+  }
+  /** Amal di lembar itu keluar dari tulisannya dan ikut mengitari Asep. */
+  private earn(who: string): void {
+    this.join(this.mote(loads(save.deeds, 0, 0).items.find((q) => q.key === who)!, SPINE - 100, BOOK.y + 110, true));
+    sfx('taruh');
   }
   /** Selagi kejadiannya diputar, balonnya milik tokoh di dalam gambar. */
   private telling = false;
@@ -272,14 +571,15 @@ export class Hisab1 extends Ruang {
 
   protected override frame(time: number, dt: number): void {
     super.frame(time, dt);
+    this.burn(dt);
     if (this.card && this.telling) this.card.host.setFrame(this.calm ? 0 : Math.floor(time / 480) % 2);
   }
 }
 
 /** Setelah semua halaman terbaca: yang dizalimi datang menagih, lalu Asep menerima kitabnya. */
 export class Hisab2 extends Ruang {
+  protected override readonly spill = { x: 340, y: 100 };
   protected override readonly charted = null; // tidak ada yang perlu dicari di ruang ini
-  private motes: { s: Phaser.GameObjects.Image; good: boolean; free: boolean }[] = [];
   private guest!: Npc;
   private book!: Phaser.GameObjects.Image;
   private glow!: Phaser.GameObjects.Ellipse;
@@ -297,9 +597,7 @@ export class Hisab2 extends Ruang {
     this.pos = { x: 300, y: 440 };
     this.asep.clearTint();
     this.guest.sprite.setVisible(false); this.book.setVisible(false).setAlpha(1).setScale(1); this.glow.setVisible(false);
-    this.motes.forEach((m) => m.s.destroy());
-    const count = (ok: boolean) => leaves(save.deeds).filter((k) => (save.deeds[PAGES[k]!.deed] !== 'bad') === ok).length; // satu bulatan tiap lembar kitab, sama dengan di Mizan
-    this.motes = [...Array<boolean>(count(true)).fill(true), ...Array<boolean>(count(false)).fill(false)].map((good) => ({ good, free: false, s: this.add.image(this.pos.x, this.pos.y - 24, 'pijar', good ? 0 : 1).setDepth(9050) }));
+    loads(save.deeds, 0, 0).items.forEach((it) => this.mote(it, this.pos.x, this.pos.y - 24, false));
   }
 
   protected override headOf(who: Who): Point { return who === 'asep' ? super.headOf(who) : this.toScreen(this.guest.x, this.guest.y - 48); }
@@ -351,14 +649,14 @@ export class Hisab2 extends Ruang {
     if (c.forgive) this.guest.sprite.setData('rasa', 'senang');
     await this.step(this.say([{ who: c.who, text: line.reply[pick]! }]));
     if (!c.forgive) {
-      const left = this.motes.filter((q) => q.good && !q.free), m = left.length > (save.deeds['kenangan-ibu'] === 'bad' ? 0 : 1) ? left[0] : undefined; // kebaikan untuk Ibu tidak pernah diambil
+      const left = this.motes.filter((q) => q.it.good && q.it.key !== 'ibu' && !q.free).sort((p, q) => p.it.weight - q.it.weight), m = left[0]; // yang paling ringan dulu, sama dengan hitungan di Mizan; kebaikan untuk Ibu tidak pernah diambil
       await (m ? this.taken(m) : this.burdened());
     }
     await this.depart();
   }
 
   /** Satu cahaya ditarik keluar dari dada Asep dan menyatu dengan orang yang menagihnya. */
-  private async taken(m: { s: Phaser.GameObjects.Image; free: boolean }): Promise<void> {
+  private async taken(m: Mote): Promise<void> {
     save.lost++; m.free = true;
     const from = { x: this.pos.x, y: this.pos.y - 20 }, to = { x: this.guest.x, y: this.guest.y - 22 };
     this.dark = 0.82;
@@ -366,7 +664,7 @@ export class Hisab2 extends Ruang {
     m.s.setDepth(9200);
     this.feel('sakit'); this.pose(0);
     // Tertahan di dada, seperti tidak mau lepas.
-    this.tweens.add({ targets: m.s, scale: 2.4, duration: 900, ease: 'Sine.inOut' });
+    this.tweens.add({ targets: m.s, scale: 1.6, duration: 900, ease: 'Sine.inOut' });
     if (!this.calm) this.tweens.add({ targets: this.pos, x: this.pos.x + 1, duration: 45, yoyo: true, repeat: 9 });
     await this.rest(1000);
     this.feel('takut'); this.pose(0);
@@ -402,7 +700,7 @@ export class Hisab2 extends Ruang {
     this.tweens.add({ targets: blots.slice(1), scale: 0.1, alpha: 0, duration: 500, onComplete: () => blots.slice(1).forEach((b) => b.destroy()) });
     this.tweens.add({ targets: blots[0], scale: 1, duration: 500 });
     await this.rest(900);
-    this.motes.push({ s: blots[0]!, good: false, free: false });
+    this.mote({ key: null, good: false, weight: 1 }, blots[0]!.x, blots[0]!.y, false); blots[0]!.destroy();
     await this.step(this.say([SETTLE.broke]));
     this.dark = 0.5; this.feel(''); this.pose(0);
   }
@@ -417,7 +715,7 @@ export class Hisab2 extends Ruang {
       s.setPosition(u * u * a.x + 2 * u * t * mx + t * t * b.x, u * u * a.y + 2 * u * t * my + t * t * b.y);
       if (this.calm || t - last < 0.045) return;
       last = t;
-      const q = this.add.image(s.x, s.y, 'pijar', frame).setDepth(9190).setScale(s.scale * 0.6).setAlpha(0.75);
+      const q = this.add.image(s.x, s.y, 'pijar', frame).setDepth(9190).setScale(s.texture.key === 'bola' ? s.scale * 0.8 : s.scale * 0.6).setAlpha(0.75);
       this.tweens.add({ targets: q, alpha: 0, scale: 0.1, y: q.y + (frame ? 9 : -9), duration: 700, onComplete: () => q.destroy() });
     } })));
   }
@@ -456,20 +754,13 @@ export class Hisab2 extends Ruang {
     await this.rest(300);
     sfx('bisu'); this.tweens.add({ targets: this.book, scaleX: 0.06, alpha: 0, duration: 700 });
     await this.step(this.say(RECEIVE.end));
-    this.glow.setVisible(false); sfx('nyala');
-    for (const m of this.motes) if (m.s.visible) { m.free = true; void this.fly(m.s, 300, 60, 1500).catch(() => {}); await this.rest(130); }
-    this.watch = { x: 300, y: 200 };
-    await this.rest(1700);
+    this.glow.setVisible(false);
+    await this.rest(300);
     await this.quit('next');
   }
 
   protected override frame(time: number, dt: number): void {
     super.frame(time, dt);
-    const ring = this.motes.filter((m) => !m.free);
-    ring.forEach((m, i) => {
-      const a = (i / ring.length) * Math.PI * 2 + (this.calm ? 0 : time / 2600), tx = this.pos.x + Math.cos(a) * 34, ty = this.pos.y - 22 + Math.sin(a) * 15;
-      m.s.setPosition(Math.round(tx), Math.round(ty)).setDepth(this.pos.y + (Math.sin(a) > 0 ? 1 : -1));
-    });
     this.glow.setPosition(this.book.x, this.book.y).setDepth(this.pos.y - 2);
     const g = this.guest, was = (g.sprite.getData('was') as number | undefined) ?? g.y, dy = g.y - was, step = Math.floor(time / 150) % 4;
     g.sprite.setData('was', g.y).setPosition(Math.round(g.x), Math.round(g.y) - (dy && step % 2 ? 1 : 0)).setDepth(g.y);

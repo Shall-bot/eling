@@ -50,13 +50,17 @@ export abstract class Pushing extends Memory {
     this.halt(); this.pos = { ...this.begin }; this.restack();
   }
 
+  /** Peti yang paling dekat dengan Asep. */
+  protected crate(): readonly [Point, number] { const c = this.yard.crates.flatMap((p) => p ? [this.spot(p)] : []).sort((a, b) => Math.hypot(a.x - this.pos.x, a.y - this.pos.y) - Math.hypot(b.x - this.pos.x, b.y - this.pos.y))[0]!; return [c, 30]; }
   protected spot(p: Cell): Point { return { x: OX + p.c * CELL + 15, y: OY + p.r * CELL + 20 }; }
   private cellAt(x: number, y: number): Cell { return { c: Math.floor((x - OX) / CELL), r: Math.floor((y - OY) / CELL) }; }
   private here(): Cell { const p = this.cellAt(this.pos.x, this.pos.y - 2); return { c: Phaser.Math.Clamp(p.c, 0, this.yard.cols - 1), r: Phaser.Math.Clamp(p.r, 0, this.yard.rows - 1) }; }
 
-  protected blocked(x: number, y: number): boolean {
+  /** Di peta kecil benda tampak sebesar aslinya, tanpa jarak badan Asep. */
+  protected override drawn(x: number, y: number): boolean { return this.blocked(x, y, 0); }
+  protected blocked(x: number, y: number, fat = 7): boolean {
     if (x < 12 || x > this.W - 12 || y < 164 || y > 303) return true;
-    for (const px of [x - 7, x + 7]) for (const py of [y - 5, y]) { const { c, r } = this.cellAt(px, py); if (this.yard.inside(c, r) && !this.yard.free(c, r)) return true; }
+    for (const px of [x - fat, x + fat]) for (const py of [y - fat * 0.7, y]) { const { c, r } = this.cellAt(px, py); if (this.yard.inside(c, r) && !this.yard.free(c, r)) return true; }
     return false;
   }
 
@@ -85,6 +89,10 @@ export abstract class Pushing extends Memory {
       return true;
     }
     return false;
+  }
+
+  protected override layer(): number {
+    return this.overBeside(this.boxes.map((b) => ({ depth: b.depth, mid: b.x + CELL / 2, row: Math.floor((b.y - OY + 1) / CELL) })), CELL, Math.floor((this.pos.y - OY) / CELL));
   }
 
   protected override pushes(): boolean { return this.sliding; }

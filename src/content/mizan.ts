@@ -29,15 +29,24 @@ export function loads(deeds: Record<string, Deed>, lost: number, burden: number)
   items = [...items.filter((i) => i.key !== 'ibu'), ...Array.from({ length: burden }, () => ({ key: null, good: false, weight: 1 })), ...mum];
   return { items, gone: taken.length };
 }
+/** Gambar bola di bola.png: makin berat makin besar, emas untuk yang baik dan gelap untuk yang buruk. */
+export const ball = (it: Load): number => (it.good ? 0 : 3) + (it.weight >= 2 ? 0 : it.weight === 1 ? 1 : 2);
 export function verdict(items: Load[]): Verdict {
   const sum = items.reduce((k, i) => k + (i.good ? i.weight : -i.weight), 0);
   return sum > 0 ? 'good' : sum < 0 ? 'bad' : 'even';
 }
 
 export const WEIGH = l('Timbang', 'Weigh');
+/** Lantai timbangan di lorong. Teka-tekinya karangan sendiri, tanpa makna agama. */
+export const MAZE = {
+  mission: l('Dorong balok ke tombol sewarna', 'Push blocks onto the matching buttons'),
+  redo: l('Ulangi', 'Start over'),
+  light: l('Nggak mempan. Gue kurang berat.', 'Nothing. I’m not heavy enough.'),
+  stuck: l('Mentok nih. Ulangi aja.', 'I’m stuck. Better start over.'),
+};
 export const MISSION = l('Jalan ke timbangan', 'Walk to the scale');
 export const INTRO: Say[] = [n('Semua yang pernah Asep perbuat ikut berjalan bersamanya.', 'Everything Asep ever did walks with him.')];
-export const HUGE: Say[] = [a('Gede banget... Ini buat nimbang gue?', 'It’s huge... Is this to weigh me?')];
+export const HUGE: Say[] = [a('Gede banget... Tadi cuma soal beratnya batu. Sekarang beratnya amal gue?', 'It’s huge... Back there it was the weight of stones. Now it’s the weight of my deeds?')];
 
 /** Kalimat untuk amal yang paling berat dan amal soal Ibu: baik, lalu buruk. */
 export const LIFT: Record<string, [Say, Say]> = {
@@ -67,4 +76,3 @@ export const SPENT: Say[] = [
   n('Kitabnya memang rapi. Tapi kebaikannya sudah dipakai membayar orang-orang yang pernah ia sakiti.', 'His book was clean. But his good deeds went to repay the people he had hurt.'),
 ];
 export const resultFor = (v: Verdict, spent: boolean): Say[] => (v === 'bad' && spent ? [...RESULT.bad.slice(0, 2), ...SPENT, ...RESULT.bad.slice(3)] : RESULT[v]);
-export const LEAVE: Say[] = [n('Tinggal satu perjalanan lagi.', 'Only one journey is left.')];

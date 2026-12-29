@@ -58,7 +58,6 @@ export const SWEAT = {
     rapi: [s('asep', 'Punya gue cuma semata kaki. Tapi yang di depan itu dalam banget.', 'Mine only reaches my ankles. But the one ahead looks really deep.')],
     kumal: [s('asep', 'Punya gue udah sepinggang... Dan yang di depan itu lebih dalam lagi.', 'Mine is up to my waist... And the one ahead is even deeper.')],
   } satisfies Record<Form, Say[]>,
-  idea: [s('asep', 'Batu-batu itu... kayaknya bisa jadi pijakan.', 'Those rocks... maybe I can step on them.')],
   roll: l('Batunya menggelinding terus sampai ketahan.', 'The rocks keep rolling until something stops them.'),
   stuck: l('Kayaknya mentok. Coba ulangi dari awal.', 'I think it’s stuck. Better start over.'),
   second: l('Satu genangan lagi. Lebih lebar.', 'One more pool. A wider one.'),
