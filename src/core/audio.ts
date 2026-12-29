@@ -3,7 +3,7 @@ import { save } from './store';
 import { V } from './versi';
 
 type Track = 'menu' | 'club' | 'tiit' | 'grave' | 'lapang' | 'hujan' | 'baats' | 'mahsyar' | 'hisab' | 'mizan' | 'shirath' | 'neraka' | 'pulang' | 'tamat';
-type Effect = 'logo' | 'detak' | 'salah' | 'rapi' | 'kumal' | 'geser' | 'cebur' | 'sangkakala' | 'sangkakala1' | 'rekah' | 'terik' | 'bening' | 'nyala' | 'kobar' | 'lembar' | 'bisu' | 'ambil' | 'noda' | 'taruh' | 'miring' | 'jatuh' | 'terjun' | 'kuda' | 'api' | 'bip' | 'dialog' | 'hover' | 'click';
+type Effect = 'logo' | 'detak' | 'salah' | 'rapi' | 'kumal' | 'geser' | 'cebur' | 'sangkakala' | 'sangkakala1' | 'rekah' | 'terik' | 'bening' | 'nyala' | 'kobar' | 'lembar' | 'bisu' | 'ambil' | 'noda' | 'taruh' | 'miring' | 'jatuh' | 'terjun' | 'kuda' | 'api' | 'bip' | 'dialog' | 'click';
 
 type Volumed = Phaser.Sound.BaseSound & { volume: number; setVolume(v: number): unknown };
 
@@ -13,7 +13,7 @@ let turn = 0;
 let current: { key: Track; sound: Volumed; level: number } | null = null;
 
 // Berkas efek aslinya jauh lebih keras daripada musiknya.
-const GAIN: Record<Effect, number> = { logo: 1, taruh: 0.6, miring: 1, jatuh: 0.9, terjun: 1.2, kuda: 0.8, api: 0.9, bip: 0.35, detak: 1.2, salah: 1.1, rapi: 0.9, kumal: 1, geser: 0.5, cebur: 0.7, sangkakala: 1.25, sangkakala1: 1.15, rekah: 0.9, terik: 0.9, bening: 0.55, nyala: 0.8, kobar: 0.75, lembar: 0.6, bisu: 0.8, ambil: 0.7, noda: 0.8, dialog: 0.35, hover: 0.25, click: 0.6 };
+const GAIN: Record<Effect, number> = { logo: 1, taruh: 0.6, miring: 1, jatuh: 0.9, terjun: 1.2, kuda: 0.8, api: 0.9, bip: 0.35, detak: 1.2, salah: 1.1, rapi: 0.9, kumal: 1, geser: 0.5, cebur: 0.7, sangkakala: 1.25, sangkakala1: 1.15, rekah: 0.9, terik: 0.9, bening: 0.55, nyala: 0.8, kobar: 0.75, lembar: 0.6, bisu: 0.8, ambil: 0.7, noda: 0.8, dialog: 0.35, click: 0.6 };
 
 export function initAudio(g: Phaser.Game): void {
   game = g;
@@ -21,35 +21,49 @@ export function initAudio(g: Phaser.Game): void {
 
 /** Musik menurut urutan ceritanya. Yang sedang main dan dua berikutnya diunduh, sisanya menyusul. */
 const ORDER: Track[] = ['menu', 'club', 'tiit', 'grave', 'hujan', 'lapang', 'baats', 'mahsyar', 'hisab', 'mizan', 'shirath', 'neraka', 'pulang', 'tamat'];
-const coming = new Map<Track, Promise<boolean>>();
+const coming = new Map<Track | Effect, Promise<boolean>>();
 
-/** Unduh satu musik kalau belum ada. False = gagal; dicoba lagi lain kali. */
-export function fetchMusic(key: Track): Promise<boolean> {
+/** Di situs jadi ada Opus yang ukurannya sekitar separuh MP3 (tools/padatkan.py). Browser yang tidak bisa memutarnya memakai MP3. */
+let light = import.meta.env.PROD && new Audio().canPlayType('audio/ogg; codecs="opus"') !== '';
+
+async function decode(key: string, kind: 'opus' | 'mp3'): Promise<AudioBuffer> {
+  const reply = await fetch(`./assets/audio/${key}.${kind}${V}`);
+  if (!reply.ok) throw new Error(String(reply.status));
+  const raw = await reply.arrayBuffer();
+  try { return await (game!.sound as Phaser.Sound.WebAudioSoundManager).context.decodeAudioData(raw); }
+  catch (e) { if (kind === 'opus') light = false; throw e; }
+}
+
+/** Unduh satu suara kalau belum ada. False = gagal; dicoba lagi lain kali. */
+export function fetchSound(key: Track | Effect): Promise<boolean> {
   const g = game;
   if (!g) return Promise.resolve(false);
   let job = coming.get(key);
   if (!job) coming.set(key, job = (async () => {
     try {
-      const reply = await fetch(`./assets/audio/${key}.mp3${V}`);
-      if (!reply.ok) throw new Error(String(reply.status));
-      g.cache.audio.add(key, await (g.sound as Phaser.Sound.WebAudioSoundManager).context.decodeAudioData(await reply.arrayBuffer()));
+      g.cache.audio.add(key, light ? await decode(key, 'opus').catch(() => decode(key, 'mp3')) : await decode(key, 'mp3'));
       return true;
     } catch { coming.delete(key); return false; }
   })());
   return job;
 }
 
+/** Semua efek; ditunggu sebelum menu tampil. */
+export async function fetchEffects(): Promise<boolean> {
+  return (await Promise.all((Object.keys(GAIN) as Effect[]).map(fetchSound))).every(Boolean);
+}
+
 /** Siapkan musik ini, lalu dua sesudahnya satu per satu supaya tidak berebut jaringan. */
 async function ahead(key: Track): Promise<boolean> {
-  const got = await fetchMusic(key), at = ORDER.indexOf(key);
-  void (async () => { for (const k of ORDER.slice(at + 1, at + 3)) await fetchMusic(k); })();
+  const got = await fetchSound(key), at = ORDER.indexOf(key);
+  void (async () => { for (const k of ORDER.slice(at + 1, at + 3)) await fetchSound(k); })();
   return got;
 }
 
 /** Musik menu, dan musik tempat pemain terakhir berhenti, supaya "Lanjutkan" tidak sunyi dulu. */
 export function warmMusic(): void {
   const { chapter } = save, first: Track | null = chapter === 'memory' || !chapter ? null : chapter;
-  void fetchMusic('menu').then(() => first && ahead(first));
+  void fetchSound('menu').then(() => first && ahead(first));
 }
 
 /** Perubahan volume terakhir tiap suara; yang lebih lama berhenti supaya tidak saling tarik. */

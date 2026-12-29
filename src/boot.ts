@@ -1,6 +1,6 @@
 import { applyLens, lens } from './game/view';
 import Phaser from 'phaser';
-import { initAudio, warmMusic } from './core/audio';
+import { fetchEffects, initAudio, warmMusic } from './core/audio';
 import { V } from './core/versi';
 import { upright } from './core/orient';
 import { BaatsScene } from './scenes/baats';
@@ -38,6 +38,7 @@ export function boot(progress: (done: number) => void): Promise<Scenes> {
   return new Promise((ready, fail) => {
     class BootScene extends Phaser.Scene {
       constructor() { super('boot'); }
+      effects: Promise<boolean> = Promise.resolve(false);
 
       preload(): void {
         this.load.setPath('./assets');
@@ -59,11 +60,11 @@ export function boot(progress: (done: number) => void): Promise<Scenes> {
         this.load.spritesheet('gelas', `gt/gelas.png${V}`, { frameWidth: 7, frameHeight: 12 });
         // Musik tidak ditunggu: tiap lagu diunduh menjelang dipakai (core/audio.ts).
         warmMusic();
-        for (const k of ['logo', 'detak', 'salah', 'rapi', 'kumal', 'geser', 'cebur', 'sangkakala', 'sangkakala1', 'rekah', 'terik', 'bening', 'nyala', 'kobar', 'lembar', 'bisu', 'ambil', 'noda', 'taruh', 'miring', 'jatuh', 'terjun', 'kuda', 'api', 'bip', 'dialog', 'click']) this.load.audio(k, `audio/${k}.mp3${V}`);
+        this.effects = fetchEffects();
       }
 
       async create(): Promise<void> {
-        if (this.load.totalFailed > 0) return fail(new Error('aset gagal dimuat'));
+        if (this.load.totalFailed > 0 || !await this.effects) return fail(new Error('aset gagal dimuat'));
         await document.fonts.load('700 20px "Alegreya Sans"').catch(() => {});
         const club = this.scene.get('club') as ClubScene;
         const barzakh = this.scene.get('barzakh') as BarzakhScene;

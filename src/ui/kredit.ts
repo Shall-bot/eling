@@ -1,6 +1,6 @@
 import { upright } from '../core/orient';
 import { NOW, ROLL, SKIP, THEN, type Roll } from '../content/kredit';
-import { fetchMusic, musicAt, playMusic, TAMAT } from '../core/audio';
+import { fetchSound, musicAt, playMusic, TAMAT } from '../core/audio';
 import { holdInput, pollPad } from '../game/input';
 import { button, el, root, txt } from './gt';
 
@@ -60,7 +60,7 @@ export async function credits(): Promise<void> {
   // Musik sebelumnya habis dulu, baru lagunya masuk setengah detik sebelum hentakan pertamanya.
   const begin = TAMAT.first - 0.5;
   // Gulungannya mengikuti lagunya, jadi lagunya ditunggu sebentar kalau belum selesai diunduh.
-  await Promise.race([fetchMusic('tamat'), new Promise((r) => setTimeout(r, 5000))]);
+  await Promise.race([fetchSound('tamat'), new Promise((r) => setTimeout(r, 5000))]);
   playMusic('tamat', true, { from: begin, gap: 500 });
   const total = TAMAT.length - begin + TAMAT.last;
   await new Promise<void>((done) => {
