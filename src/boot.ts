@@ -60,7 +60,7 @@ export function boot(progress: (done: number) => void): Promise<Scenes> {
         this.load.spritesheet('terjun-asep', `gt/terjun.png${V}`, { frameWidth: 48, frameHeight: 60 });
         this.load.spritesheet('dorong', `gt/dorong.png${V}`, { frameWidth: 40, frameHeight: 50 });
         this.load.spritesheet('gelas', `gt/gelas.png${V}`, { frameWidth: 7, frameHeight: 12 });
-        for (const k of ['tamat', 'logo', 'menu', 'club', 'tiit', 'grave', 'lapang', 'detak', 'salah', 'rapi', 'kumal', 'geser', 'cebur', 'hujan', 'baats', 'sangkakala', 'sangkakala1', 'rekah', 'mahsyar', 'terik', 'bening', 'nyala', 'kobar', 'hisab', 'lembar', 'bisik', 'bisu', 'ambil', 'noda', 'mizan', 'taruh', 'miring', 'shirath', 'pulang', 'jatuh', 'terjun', 'neraka', 'kuda', 'api', 'bip', 'dialog', 'click']) this.load.audio(k, `audio/${k}.mp3${V}`);
+        for (const k of ['tamat', 'logo', 'menu', 'club', 'tiit', 'grave', 'lapang', 'detak', 'salah', 'rapi', 'kumal', 'geser', 'cebur', 'hujan', 'baats', 'sangkakala', 'sangkakala1', 'rekah', 'mahsyar', 'terik', 'bening', 'nyala', 'kobar', 'hisab', 'lembar', 'bisu', 'ambil', 'noda', 'mizan', 'taruh', 'miring', 'shirath', 'pulang', 'jatuh', 'terjun', 'neraka', 'kuda', 'api', 'bip', 'dialog', 'click']) this.load.audio(k, `audio/${k}.mp3${V}`);
       }
 
       async create(): Promise<void> {

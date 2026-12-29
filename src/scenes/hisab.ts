@@ -1,7 +1,7 @@
 import type { Mark } from '../game/minimap';
 import { plain } from '../game/faces';
 import type Phaser from 'phaser';
-import { musicAt, playMusic, sfx } from '../core/audio';
+import { playMusic, sfx } from '../core/audio';
 import { deedsForm, persist, save } from '../core/store';
 import { BEFORE, CLAIMS, LIGHTS, MISSION, OPEN, PAGES, REACT, RECEIVE, SETTLE, SKIM, FIRE, UNEASY, leaves, opened, type Answer, type Claim, type Light, type Page } from '../content/hisab';
 import { ball, loads, type Load } from '../content/mizan';
@@ -16,12 +16,12 @@ import { cover, gloom, realmIntro } from '../ui/gt';
 
 type Box = readonly [number, number, number, number];
 
-/** Detik mulai dan lamanya orang berbisik di dalam musik (sama dengan tools/suara_hisab.py), dan lama efek bisikannya. */
-const MURMURS = [[40, 4.2]] as const, WHISPER = 3600;
+/** Lama Asep celingukan saat perasaannya tidak enak. */
+const NERVOUS = 3600;
 interface Mote { s: Phaser.GameObjects.Sprite; it: Load; free: boolean }
 type Glance = 'front' | 'right' | 'left' | 'back';
 
-/** Bagian bersama ruang Hisab: gelap yang berkedip, bisikan, dan mulut yang terkunci. */
+/** Bagian bersama ruang Hisab: gelap yang berkedip dan mulut yang terkunci. */
 abstract class Ruang extends World {
   protected override readonly skin = 'asep-putih';
   protected override readonly carry = true;
@@ -38,11 +38,11 @@ abstract class Ruang extends World {
   protected dark = 0.5;
   private darkNow = 0.5;
   protected flicker = 0;
-  /** Asep yang menoleh; menggantikan gambar biasanya selama ada bisikan. */
+  /** Asep yang menoleh; menggantikan gambar biasanya selama ia gelisah. */
   private turned!: Phaser.GameObjects.Sprite;
   private glance: Glance = 'front';
   private glanceAt = 0;
-  private whispered = -WHISPER;
+  protected nervous = -NERVOUS;
 
   protected build(): void {
     this.cameras.main.setBackgroundColor('#0b1424');
@@ -60,7 +60,7 @@ abstract class Ruang extends World {
     this.motes.forEach((m) => m.s.destroy()); this.motes = [];
     this.flicker = 0; this.dark = this.darkNow = 0.5;
     this.seal.setVisible(false); this.turned.setVisible(false); this.asep.setVisible(true);
-    this.whispered = -WHISPER; this.glance = 'front';
+    this.nervous = -NERVOUS; this.glance = 'front';
     this.hud.murmur(null);
   }
 
@@ -81,13 +81,11 @@ abstract class Ruang extends World {
       onUpdate: () => { const p = this.orbit(i, this.time.now), t = at.t; m.s.setPosition(from.x + (p.x - from.x) * t, from.y + (p.y - from.y) * t - Math.sin(Math.PI * t) * 26).setScale(Math.min(1, 0.2 + t * 2)); } });
   }
 
-  protected whisper(): void { sfx('bisik'); this.whispered = this.time.now; }
-
-  /** Selama ada bisikan, Asep yang sedang diam menghadap depan menoleh ke kanan dan kiri, kadang ke belakang. */
+  /** Selama gelisah, Asep yang sedang diam menghadap depan menoleh ke kanan dan kiri, kadang ke belakang. */
   private listen(time: number): void {
-    const at = musicAt('hisab'), heard = time - this.whispered < WHISPER || MURMURS.some(([a, d]) => at >= a && at < a + d);
+    const uneasy = time - this.nervous < NERVOUS;
     const idle = !this.asep.anims.isPlaying && plain(this.asep) === 0 && !this.seal.visible;
-    if (!heard || !idle) this.glance = 'front';
+    if (!uneasy || !idle) this.glance = 'front';
     else if (time > this.glanceAt) {
       const last = this.glance, roll = Math.random();
       this.glance = last === 'front' ? (roll < 0.5 ? 'right' : 'left') : last === 'back' ? 'front' : roll < 0.3 ? 'back' : roll < 0.8 ? (last === 'right' ? 'left' : 'right') : 'front';
@@ -453,7 +451,7 @@ export class Hisab1 extends Ruang {
     const brief = leaves(save.deeds).length - opened(save.deeds).length;
     for (const [i, who] of opened(save.deeds).entries()) {
       if (who === 'ibu' && brief) await this.skim(brief);
-      if (i % 2 && UNEASY[(i - 1) / 2] && who !== 'ibu') { if (i === 1) this.whisper(); this.flicker = 1; await this.step(this.say([{ who: 'asep', text: UNEASY[(i - 1) / 2]! }])); }
+      if (i % 2 && UNEASY[(i - 1) / 2] && who !== 'ibu') { if (i === 1) this.nervous = this.time.now; this.flicker = 1; await this.step(this.say([{ who: 'asep', text: UNEASY[(i - 1) / 2]! }])); }
       await this.flip(who, !i);
       await this.read(who);
     }
@@ -735,7 +733,7 @@ export class Hisab2 extends Ruang {
     await this.rest(900);
     this.book.setPosition(x, good ? 96 : y + 130).setVisible(true).setAlpha(0);
     this.tweens.add({ targets: this.book, alpha: 1, duration: 500 });
-    if (good) sfx('nyala'); else this.whisper();
+    if (good) sfx('nyala');
     if (good) {
       this.dark = 0.1; this.glow.setVisible(true);
       await this.fly(this.book, x + 24, y - 24, 2400);

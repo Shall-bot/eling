@@ -105,7 +105,7 @@ export const FIRE = {
   blown: l('Ketiup angin! Harus nunggu reda.', 'The wind blew it out! I have to wait for it to stop.'),
 };
 /** Perasaan tidak enak selagi menjelajah. */
-export const UNEASY = [l('Kok... kayak ada yang bisik-bisik?', 'Is... someone whispering?'), l('Jangan nengok ke belakang, Sep.', 'Don’t look back, Sep.'), l('Lampunya kenapa kedip-kedip, sih?', 'Why does the light keep flickering?')];
+export const UNEASY = [l('Kok... perasaan gue nggak enak, ya.', 'I... have a bad feeling about this.'), l('Jangan nengok ke belakang, Sep.', 'Don’t look back, Sep.'), l('Lampunya kenapa kedip-kedip, sih?', 'Why does the light keep flickering?')];
 
 export const REACT = {
   bad: n('Tintanya hitam. Kitab itu menunggu jawaban Asep.', 'The ink is black. The book waits for Asep’s answer.'),

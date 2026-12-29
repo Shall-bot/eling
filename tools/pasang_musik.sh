@@ -23,7 +23,7 @@ python tools/efek_hisab.py "$1" # menggantikan efek berdesis dari suara_hisab.py
 ffmpeg -v error -y -i "$1/sangkakala.wav" -af "highpass=f=90,highshelf=f=350:g=7,volume=16dB,asoftclip=type=tanh:oversample=4,volume=5dB,alimiter=limit=0.95:attack=3:release=60:level=disabled" -c:a libmp3lame -b:a 160k -metadata artist="Bondowoso Games" $A/sangkakala.mp3
 # Tiupan pertama: lebih rendah dan lebih pendek daripada tiupan kebangkitan.
 ffmpeg -v error -y -i $A/sangkakala.mp3 -af "asetrate=44100*0.84,aresample=44100,atrim=0:8.5,afade=t=out:st=5.5:d=3" -c:a libmp3lame -b:a 160k -metadata artist="Bondowoso Games" $A/sangkakala1.mp3
-for e in rekah rapi kumal detak tiit salah geser cebur hujan terik bening nyala lembar bisik bisu ambil noda taruh miring jatuh terjun kuda api bip click logo; do ffmpeg -v error -y -i "$1/$e.wav" -c:a libmp3lame -b:a 128k -metadata artist="Bondowoso Games" $A/$e.mp3; done
+for e in rekah rapi kumal detak tiit salah geser cebur hujan terik bening nyala lembar bisu ambil noda taruh miring jatuh terjun kuda api bip click logo; do ffmpeg -v error -y -i "$1/$e.wav" -c:a libmp3lame -b:a 128k -metadata artist="Bondowoso Games" $A/$e.mp3; done
 # Nada rendah dikurangi dan nada tengah dinaikkan supaya tetap terdengar di speaker laptop dan HP.
 ffmpeg -v error -y -i "$1/kubur.wav" -af "lowshelf=f=140:g=-5,highshelf=f=320:g=5,volume=2.4dB,$LIM" -c:a libmp3lame -b:a 128k -metadata title="Kubur Lapang" -metadata artist="Bondowoso Games" $A/lapang.mp3
 ffmpeg -v error -y -i "$1/seram.wav" -af "lowshelf=f=130:g=-5,highshelf=f=320:g=5,volume=4dB,$LIM" -c:a libmp3lame -b:a 128k -metadata title="Alam Kubur" -metadata artist="Bondowoso Games" $A/grave.mp3
