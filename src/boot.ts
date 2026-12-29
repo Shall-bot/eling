@@ -1,6 +1,7 @@
 import { applyLens, lens } from './game/view';
 import Phaser from 'phaser';
-import { initAudio } from './core/audio';
+import { initAudio, warmMusic } from './core/audio';
+import { V } from './core/versi';
 import { upright } from './core/orient';
 import { BaatsScene } from './scenes/baats';
 import { BarzakhScene } from './scenes/barzakh';
@@ -18,10 +19,6 @@ import { BossScene, ChildScene, MotherScene, NeighbourScene } from './scenes/ken
 
 export interface Scenes { club: ClubScene; barzakh: BarzakhScene; /** Menurut urutan mainnya. */ memories: Memory[]; baats: BaatsScene; /** Area dan level Mahsyar menurut urutannya. */ areas: [CrowdScene, ...Padang[]]; /** Ruang kitab, lalu penagihan dan penerimaan kitab. */ halls: World[]; mizan: MizanScene; shirath: ShirathScene; hospital: HospitalScene }
 const MEMORIES = ['tetangga', 'anak', 'bos', 'ibu'] as const;
-
-declare const __VERSI__: string;
-// Penanda versi di alamat aset, supaya browser tidak memakai gambar atau musik lama setelah game diperbarui.
-const V = `?v=${import.meta.env.DEV ? Date.now() : __VERSI__}`;
 
 /** Selama HP dipegang tegak, gambar dan suara game berhenti di tempat. */
 function freeze(game: Phaser.Game): void {
@@ -60,7 +57,9 @@ export function boot(progress: (done: number) => void): Promise<Scenes> {
         this.load.spritesheet('terjun-asep', `gt/terjun.png${V}`, { frameWidth: 48, frameHeight: 60 });
         this.load.spritesheet('dorong', `gt/dorong.png${V}`, { frameWidth: 40, frameHeight: 50 });
         this.load.spritesheet('gelas', `gt/gelas.png${V}`, { frameWidth: 7, frameHeight: 12 });
-        for (const k of ['tamat', 'logo', 'menu', 'club', 'tiit', 'grave', 'lapang', 'detak', 'salah', 'rapi', 'kumal', 'geser', 'cebur', 'hujan', 'baats', 'sangkakala', 'sangkakala1', 'rekah', 'mahsyar', 'terik', 'bening', 'nyala', 'kobar', 'hisab', 'lembar', 'bisu', 'ambil', 'noda', 'mizan', 'taruh', 'miring', 'shirath', 'pulang', 'jatuh', 'terjun', 'neraka', 'kuda', 'api', 'bip', 'dialog', 'click']) this.load.audio(k, `audio/${k}.mp3${V}`);
+        // Musik tidak ditunggu: tiap lagu diunduh menjelang dipakai (core/audio.ts).
+        warmMusic();
+        for (const k of ['logo', 'detak', 'salah', 'rapi', 'kumal', 'geser', 'cebur', 'sangkakala', 'sangkakala1', 'rekah', 'terik', 'bening', 'nyala', 'kobar', 'lembar', 'bisu', 'ambil', 'noda', 'taruh', 'miring', 'jatuh', 'terjun', 'kuda', 'api', 'bip', 'dialog', 'click']) this.load.audio(k, `audio/${k}.mp3${V}`);
       }
 
       async create(): Promise<void> {

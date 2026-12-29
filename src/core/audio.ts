@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { save } from './store';
+import { V } from './versi';
 
 type Track = 'menu' | 'club' | 'tiit' | 'grave' | 'lapang' | 'hujan' | 'baats' | 'mahsyar' | 'hisab' | 'mizan' | 'shirath' | 'neraka' | 'pulang' | 'tamat';
 type Effect = 'logo' | 'detak' | 'salah' | 'rapi' | 'kumal' | 'geser' | 'cebur' | 'sangkakala' | 'sangkakala1' | 'rekah' | 'terik' | 'bening' | 'nyala' | 'kobar' | 'lembar' | 'bisu' | 'ambil' | 'noda' | 'taruh' | 'miring' | 'jatuh' | 'terjun' | 'kuda' | 'api' | 'bip' | 'dialog' | 'hover' | 'click';
@@ -16,6 +17,39 @@ const GAIN: Record<Effect, number> = { logo: 1, taruh: 0.6, miring: 1, jatuh: 0.
 
 export function initAudio(g: Phaser.Game): void {
   game = g;
+}
+
+/** Musik menurut urutan ceritanya. Yang sedang main dan dua berikutnya diunduh, sisanya menyusul. */
+const ORDER: Track[] = ['menu', 'club', 'tiit', 'grave', 'hujan', 'lapang', 'baats', 'mahsyar', 'hisab', 'mizan', 'shirath', 'neraka', 'pulang', 'tamat'];
+const coming = new Map<Track, Promise<boolean>>();
+
+/** Unduh satu musik kalau belum ada. False = gagal; dicoba lagi lain kali. */
+export function fetchMusic(key: Track): Promise<boolean> {
+  const g = game;
+  if (!g) return Promise.resolve(false);
+  let job = coming.get(key);
+  if (!job) coming.set(key, job = (async () => {
+    try {
+      const reply = await fetch(`./assets/audio/${key}.mp3${V}`);
+      if (!reply.ok) throw new Error(String(reply.status));
+      g.cache.audio.add(key, await (g.sound as Phaser.Sound.WebAudioSoundManager).context.decodeAudioData(await reply.arrayBuffer()));
+      return true;
+    } catch { coming.delete(key); return false; }
+  })());
+  return job;
+}
+
+/** Siapkan musik ini, lalu dua sesudahnya satu per satu supaya tidak berebut jaringan. */
+async function ahead(key: Track): Promise<boolean> {
+  const got = await fetchMusic(key), at = ORDER.indexOf(key);
+  void (async () => { for (const k of ORDER.slice(at + 1, at + 3)) await fetchMusic(k); })();
+  return got;
+}
+
+/** Musik menu, dan musik tempat pemain terakhir berhenti, supaya "Lanjutkan" tidak sunyi dulu. */
+export function warmMusic(): void {
+  const { chapter } = save, first: Track | null = chapter === 'memory' || !chapter ? null : chapter;
+  void fetchMusic('menu').then(() => first && ahead(first));
 }
 
 /** Perubahan volume terakhir tiap suara; yang lebih lama berhenti supaya tidak saling tarik. */
@@ -44,9 +78,14 @@ export function playMusic(key: Track | null, loop = true, { from = 0, ease = 0, 
     fade(old, 0, gap || (again ? 160 : Math.max(700, ease)), () => old.destroy());
     current = null;
   }
-  if (!key || !game.cache.audio.exists(key)) return;
-  if (waits) setTimeout(() => { if (mine === turn) start(key, loop, from, ease); }, gap);
-  else start(key, loop, from, ease);
+  if (!key) return;
+  const asked = performance.now(), go = () => {
+    const left = waits ? gap - (performance.now() - asked) : 0;
+    if (left > 0) setTimeout(() => { if (mine === turn) start(key, loop, from, ease); }, left);
+    else if (mine === turn) start(key, loop, from, ease);
+  };
+  const there = game.cache.audio.exists(key), got = ahead(key);
+  if (there) go(); else void got.then((ok) => { if (ok) go(); });
 }
 
 function start(key: Track, loop: boolean, from: number, ease: number): void {
