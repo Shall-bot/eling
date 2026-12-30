@@ -12,10 +12,16 @@ export interface Settings {
 /** Perbuatan yang tercatat: menolong penuh, sudah berusaha, atau abai dan menyakiti. Bobotnya dihitung nanti di Hisab dan Mizan. */
 export type Deed = 'good' | 'tried' | 'bad';
 
+/** dorong: benda di kenangan; kumpul: ambil lalu antar; angin: ruang kedua Hisab. */
+const PUZZLES = ['dorong', 'kumpul', 'arus', 'genangan', 'cermin', 'obor', 'angin', 'labirin'] as const;
+export type Puzzle = (typeof PUZZLES)[number];
+
 export interface Save {
   settings: Settings;
   /** Pemain sudah pernah menggerakkan Asep, jadi petunjuk geraknya tidak perlu tampil lagi, juga di permainan baru. */
   knowsMove: boolean;
+  /** Jenis puzzle yang pengenalannya sudah pernah diputar; tiap jenis cukup sekali. */
+  shown: Puzzle[];
   /** Bab terjauh yang bisa dilanjutkan; null berarti belum pernah main. */
   chapter: Chapter | null;
   /** Keadaan kubur setelah pertanyaan malaikat; null berarti belum ditanya. */
@@ -48,6 +54,7 @@ export function defaults(): Save {
       instantText: false,
     },
     knowsMove: false,
+    shown: [],
     chapter: null,
     grave: null,
     deeds: {},
@@ -84,6 +91,7 @@ export function parseSave(raw: string | null): Save {
       instantText: typeof s.instantText === 'boolean' ? s.instantText : d.settings.instantText,
     },
     knowsMove: v.knowsMove === true,
+    shown: Array.isArray(v.shown) ? PUZZLES.filter((k) => (v.shown as unknown[]).includes(k)) : [],
     chapter: CHAPTERS.includes(v.chapter as Chapter) ? (v.chapter as Chapter) : null,
     grave: v.grave === 'wide' || v.grave === 'narrow' ? v.grave : null,
     deeds: Object.fromEntries(Object.entries(isObj(v.deeds) ? v.deeds : {}).filter((e): e is [string, Deed] => e[1] === 'good' || e[1] === 'tried' || e[1] === 'bad')),
@@ -116,6 +124,7 @@ export function persist(): void {
 /** Mulai permainan baru: progres lama dihapus, pengaturan tetap. */
 export function newGame(): void {
   save.chapter = 'club';
+  save.shown = [];
   save.grave = null;
   save.area = save.hall = save.lost = save.burden = 0;
   save.mizan = null;

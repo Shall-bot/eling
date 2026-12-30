@@ -12,9 +12,11 @@ test('mengulang kubur hanya menghapus jawaban kubur; mulai baru menghapus semuan
   record('klub-pucat', 'bad'); record('kubur-rabb', 'good');
   newGrave();
   expect(save.deeds).toEqual({ 'klub-pucat': 'bad' });
-  save.knowsMove = true;
+  save.knowsMove = true; save.shown = ['dorong'];
   newGame();
-  expect([save.deeds, save.chapter, save.knowsMove]).toEqual([{}, 'club', true]);
+  expect([save.deeds, save.chapter, save.knowsMove, save.shown]).toEqual([{}, 'club', true, []]);
+  expect(parseSave(JSON.stringify({ shown: ['dorong', 'ngawur', 3] })).shown).toEqual(['dorong']);
+  expect(parseSave('{}').shown).toEqual([]);
 });
 
 test('wujud amal mengikuti kenangan dan percakapan klub, bukan jawaban kubur', () => {

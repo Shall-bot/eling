@@ -33,7 +33,7 @@ async function run(): Promise<void> {
   const openMenu = async () => { await preloadMenu(); return mainMenu(ready, loading); };
 
   await landscape();
-  if (skipTo) light();
+  if (skipTo) { light(); save.shown = []; } // pintasan selalu memutar pengenalan puzzlenya
   else {
     await putarEntrance.denganCap({
       suara: './assets/audio/intro1.mp3',

@@ -101,7 +101,7 @@ export class MizanScene extends Labirin {
     await this.rest(2400); // kamera menyusuri lorong sampai ke Asep
     this.hud.layer.hidden = false;
     await this.step(this.say(INTRO));
-    await this.tour();
+    await this.firstTime('labirin', () => this.tour());
     this.hud.mission(MAZE.mission); this.busy = false;
   }
 

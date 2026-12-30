@@ -257,16 +257,16 @@ export class Hisab1 extends Ruang {
     const h = HALLS_LIT[hall]!;
     this.hall = hall; this.fuel = this.lost = 0; this.clue = null; this.hud.hint(null); this.hud.mission(null); this.dark = 0.1;
     this.held = false; this.settle(h.rest); this.brand.reach = 34;
-    if (hall) {
+    if (hall) await this.firstTime('angin', async () => {
       const [a, b, c, d] = h.gusts[0]!.box;
       await this.pointOut({ x: (a + c) / 2, y: (b + d) / 2 }, 40, 1100, 300);
       await this.pointOut(h.torches.find((t) => t.short)!, 80, 1100, 200);
       await this.step(this.say(FIRE.wind));
-    } else {
+    }); else await this.firstTime('obor', async () => {
       await this.pointOut({ x: STAND.x, y: h.door }, 70, 2200, 200);
       await this.step(this.say(FIRE.open));
       await this.pointOut(h.torches[0]!, 80, 800, 500);
-    }
+    });
     await this.sweep(this.pos, 900);
     this.watch = null; this.hud.layer.hidden = false; this.hud.mission(FIRE.mission); this.busy = false;
   }

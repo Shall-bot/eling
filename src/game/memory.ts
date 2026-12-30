@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { playMusic } from '../core/audio';
-import { record, save, type Deed } from '../core/store';
+import { record, save, type Deed, type Puzzle } from '../core/store';
 import type { Who } from '../content/club';
 import { GO_ALONG, type Tale } from '../content/kenangan';
 import { cover, el, gloom, tone } from '../ui/gt';
@@ -17,6 +17,8 @@ export abstract class Memory extends World {
   protected age = 0;
   /** Setelah ini ceritanya lanjut sendiri dan dihitung "sudah berusaha". */
   protected limit = 170;
+  /** Jenis puzzlenya; pengenalannya cukup sekali untuk semua kenangan yang sejenis. */
+  protected readonly kind: Puzzle = 'kumpul';
   private muttered = 0;
   private speaker: Who;
   private haze: HTMLElement | null = null;
@@ -73,7 +75,7 @@ export abstract class Memory extends World {
     if (!save.deeds[manner]) record(manner, (await this.step(this.ask(ask, [kind, rude], ['baik', 'tengil'], true))) === 0 ? 'good' : 'bad');
     await this.step(this.say([save.deeds[manner] === 'bad' ? afterRude : afterKind]));
     this.focus = null;
-    await this.explain(this.things());
+    await this.firstTime(this.kind, () => this.explain(this.things()));
     this.hud.mission(mission);
     this.busy = false;
   }

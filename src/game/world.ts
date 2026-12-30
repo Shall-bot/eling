@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { playMusic, sfx } from '../core/audio';
 import type { L } from '../core/i18n';
-import { persist, save } from '../core/store';
+import { persist, save, type Puzzle } from '../core/store';
 import type { Say, Who } from '../content/club';
 import { advanceTalk, choose, cover, gloom, makeHud, pain, pauseMenu, root, talk, tone, updateBubble, wait, type Hud, type Kind } from '../ui/gt';
 import { MoveHint } from './hint';
@@ -254,6 +254,12 @@ export abstract class World extends Phaser.Scene {
   }
   /** Kamera pergi ke satu benda, menunjuknya, lalu diam sebentar. */
   protected async pointOut(p: Point, lift: number, ms: number, stay = 800): Promise<void> { await this.sweep(p, ms); this.cue(p, lift); sfx('taruh'); await this.rest(stay); }
+  /** Pengenalan satu jenis puzzle, hanya saat pertama kali ditemui. Baru dicatat setelah selesai ditonton. */
+  protected async firstTime(kind: Puzzle, intro: () => Promise<void>): Promise<void> {
+    if (save.shown.includes(kind)) return;
+    await intro();
+    save.shown.push(kind); persist();
+  }
   /** Penjelasan tanpa kata: benda-benda penting ditunjuk berurutan, lalu kamera kembali ke Asep. Tiap benda: [tempat, tinggi]. */
   protected async explain(things: readonly (readonly [Point, number])[]): Promise<void> {
     for (const [p, lift] of things) await this.pointOut(p, lift, 1000);

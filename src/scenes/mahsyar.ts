@@ -90,7 +90,7 @@ export class CrowdScene extends Padang {
     await this.step(realmIntro(3, true));
     if (this.introOnly) { await this.rest(500); return this.quit(); }
     await this.dawn(CROWD.open, false);
-    await this.follow();
+    await this.firstTime('arus', () => this.follow());
     this.hud.layer.hidden = false;
     this.hud.mission(CROWD.mission);
     this.busy = false;
@@ -237,7 +237,7 @@ export class SweatScene extends Padang {
     await this.dawn([...SWEAT.open, ...SWEAT.depth[this.form]]);
     // Tanpa kata: batunya, genangan yang harus dipijak, lalu tujuan di atas.
     const low = this.parts[1], rock = low.yard.crates.flatMap((c) => c ? [this.spot(low, c)] : []).sort((a, b) => Math.abs(a.x - W / 2) - Math.abs(b.x - W / 2))[0]!, pool = POOLS.lower.findIndex((r) => r.includes('~'));
-    await this.explain([[rock, 30], [{ x: W / 2, y: LOW + pool * CELL + 18 }, 10], [{ x: W / 2, y: TOP - 62 }, 30]]);
+    await this.firstTime('genangan', () => this.explain([[rock, 30], [{ x: W / 2, y: LOW + pool * CELL + 18 }, 10], [{ x: W / 2, y: TOP - 62 }, 30]]));
     this.hud.mission(SWEAT.mission);
     this.busy = false;
   }
@@ -428,7 +428,7 @@ export class BeamScene extends Padang {
     if (this.again) return this.enter(BEAM.again, BEAM.mission);
     this.hud.layer.hidden = false;
     await this.dawn(BEAM.open);
-    await this.tour();
+    await this.firstTime('cermin', () => this.tour());
     this.hud.mission(BEAM.mission);
     this.busy = false;
   }

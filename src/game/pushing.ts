@@ -13,6 +13,7 @@ const PATIENCE = 32;
 export interface Layout { map: string[]; from: Cell; to: Cell }
 /** Kenangan yang jalannya dibuka dengan mendorong peti: jalan menabrak peti, atau ketuk petinya. */
 export abstract class Pushing extends Memory {
+  protected override readonly kind = 'dorong';
   protected yard!: Yard;
   private boxes: Phaser.GameObjects.Image[] = [];
   private arrow!: Phaser.GameObjects.Triangle;
