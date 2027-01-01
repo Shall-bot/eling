@@ -3,7 +3,7 @@ import { save } from './store';
 import { V } from './versi';
 
 type Track = 'menu' | 'club' | 'tiit' | 'grave' | 'lapang' | 'hujan' | 'baats' | 'mahsyar' | 'hisab' | 'mizan' | 'shirath' | 'neraka' | 'pulang' | 'tamat';
-type Effect = 'logo' | 'detak' | 'salah' | 'rapi' | 'kumal' | 'geser' | 'cebur' | 'sangkakala' | 'sangkakala1' | 'rekah' | 'terik' | 'bening' | 'nyala' | 'kobar' | 'lembar' | 'bisu' | 'ambil' | 'noda' | 'taruh' | 'miring' | 'jatuh' | 'terjun' | 'kuda' | 'api' | 'bip' | 'dialog' | 'click';
+type Effect = 'logo' | 'detak' | 'salah' | 'rapi' | 'kumal' | 'geser' | 'cebur' | 'sangkakala' | 'sangkakala1' | 'rekah' | 'terik' | 'bening' | 'nyala' | 'kobar' | 'lembar' | 'bisu' | 'ambil' | 'noda' | 'taruh' | 'miring' | 'jatuh' | 'terjun' | 'kuda' | 'api' | 'bip' | 'dialog' | 'click' | 'jerit';
 
 type Volumed = Phaser.Sound.BaseSound & { volume: number; setVolume(v: number): unknown };
 
@@ -13,7 +13,7 @@ let turn = 0;
 let current: { key: Track; sound: Volumed; level: number } | null = null;
 
 // Berkas efek aslinya jauh lebih keras daripada musiknya.
-const GAIN: Record<Effect, number> = { logo: 1, taruh: 0.6, miring: 1, jatuh: 0.9, terjun: 1.2, kuda: 0.8, api: 0.9, bip: 0.35, detak: 1.2, salah: 1.1, rapi: 0.9, kumal: 1, geser: 0.5, cebur: 0.7, sangkakala: 1.25, sangkakala1: 1.15, rekah: 0.9, terik: 0.9, bening: 0.55, nyala: 0.8, kobar: 0.75, lembar: 0.6, bisu: 0.8, ambil: 0.7, noda: 0.8, dialog: 0.35, click: 0.6 };
+const GAIN: Record<Effect, number> = { jerit: 1.5, logo: 1, taruh: 0.6, miring: 1, jatuh: 0.9, terjun: 1.2, kuda: 0.8, api: 0.9, bip: 0.35, detak: 1.2, salah: 1.1, rapi: 0.9, kumal: 1, geser: 0.5, cebur: 0.7, sangkakala: 1.25, sangkakala1: 1.15, rekah: 0.9, terik: 0.9, bening: 0.55, nyala: 0.8, kobar: 0.75, lembar: 0.6, bisu: 0.8, ambil: 0.7, noda: 0.8, dialog: 0.35, click: 0.6 };
 
 export function initAudio(g: Phaser.Game): void {
   game = g;

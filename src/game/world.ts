@@ -5,7 +5,7 @@ import { persist, save, type Puzzle } from '../core/store';
 import type { Say, Who } from '../content/club';
 import { advanceTalk, choose, cover, gloom, makeHud, pain, pauseMenu, root, talk, tone, updateBubble, wait, type Hud, type Kind } from '../ui/gt';
 import { MoveHint } from './hint';
-import type { Mark } from './minimap';
+import type { Mark, Spot } from './minimap';
 import { dash, holdInput, initInput, mouse, readMove } from './input';
 import { PLACES } from '../content/places';
 import { faces } from './faces';
@@ -25,7 +25,8 @@ const GAIT = { '': 33, takut: 41, senang: 49, sakit: 57 } as const;
 export const FAINT = 26;
 const SPEED = 92;
 /** Klik atau ketuk dua kali = lari: berapa kali lebih cepat, dan seberapa cepat (ms) serta dekat (piksel layar) kedua ketukannya. */
-const RUN = 1.8, TWICE = 500, SAME = 56;
+export const RUN = 1.8;
+const TWICE = 500, SAME = 56;
 /** Dilempar oleh `step` saat pemain keluar di tengah cerita, supaya sisa ceritanya tidak jalan. */
 const GONE = Symbol('gone');
 
@@ -97,6 +98,8 @@ export abstract class World extends Phaser.Scene {
   /** Halangan yang digambar di peta kecil; bawaannya sama dengan yang menghalangi jalan. */
   protected drawn(x: number, y: number): boolean { return this.blocked(x, y); }
   /** Orang yang masih harus ditemui, ditandai di peta kecil. */
+  /** Benda yang perlu dibedakan di peta kecil: bisa diputar atau digeser, permata, dan batu biasa. */
+  protected spots(): Spot[] { return []; }
   protected marks(): Mark[] { const n = this.goalNpc(); return n ? [n] : []; }
   /** Ketukan terakhir, dan apakah Asep sedang lari ke tujuannya. */
   private tapped = { x: 0, y: 0, at: -Infinity };
@@ -515,7 +518,7 @@ export abstract class World extends Phaser.Scene {
 
     if (this.bigSign) this.aim(time);
 
-    if (!this.hud.layer.hidden) this.mini?.draw(time, this.pos, this.marks(), this.calm);
+    if (!this.hud.layer.hidden) this.mini?.draw(time, this.pos, this.marks(), this.calm, this.spots());
     if (!this.paused) { this.frame(time, dt); this.hint.update(time); }
     if (!this.calm) this.ring.setAlpha(0.65 + 0.35 * Math.sin(time / 130));
     this.area.style.cursor = free && mouse.at && (this.npcAt(this.toWorld(...mouse.at)) ?? this.markedAt(this.toWorld(...mouse.at))) ? 'pointer' : '';

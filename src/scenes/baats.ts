@@ -26,6 +26,8 @@ const STILL = Object.keys(PLACES) as Soul[];
 const TWIN: Partial<Record<string, number>> = { ihram: 18, sujud: 21 };
 /** Lama tiap gambar diam dalam milidetik; yang tidak disebut bernapas pelan. */
 const BEAT: Partial<Record<string, number>> = { joget: 300, judi: 240, setang: 110, tengkar1: 480, tengkar2: 480 };
+/** Orang yang bangkit (bangkit1-12) tampak samping: barisnya di lembar umat. Dipakai selama ia berjalan menyamping. */
+const SIDEWAYS = [20, 18, 21, 15, 14, 22, 23, 16, 24, 17, 25, 19];
 const MUM_AT = { x: 603, y: 176 };
 /** Lorong tempat arus orang berlari, di jalan dan di sela kolom kubur. */
 const LANES = [[582, 600, 618, 562, 638, 590, 610], [774, 786, 798], [402, 414, 426], [931], [269], [1061], [139], [1190], [10]];
@@ -33,7 +35,7 @@ const LANES = [[582, 600, 618, 562, 638, 590, 610], [774, 786, 798], [402, 414, 
 const KINDS = 12, CROWD = 120, WAVE = 150;
 
 interface Grave { x: number; y: number; cover: Phaser.GameObjects.Sprite; at: number }
-interface Runner { sprite: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Ellipse; grave: Grave | null; x: number; y: number; lane: number; speed: number; at: number; phase: 'nanti' | 'dalam' | 'naik' | 'keluar' | 'geser' | 'lari'; seed: number }
+interface Runner { sprite: Phaser.GameObjects.Sprite; shadow: Phaser.GameObjects.Ellipse; grave: Grave | null; x: number; y: number; lane: number; speed: number; at: number; phase: 'nanti' | 'dalam' | 'naik' | 'keluar' | 'geser' | 'lari'; seed: number; /** Arah jalan yang dihaluskan. */ hx: number; hy: number }
 
 const mounds = map.kolom.map((x) => x + (x < MID ? 56 : -56));
 const empty = new Set(map.kosong.map(([k, b]) => k! * 100 + b!));
@@ -80,7 +82,7 @@ export class BaatsScene extends World {
     const others = this.graves.filter((g) => near(g) > 1).sort((a, b) => near(a) - near(b));
     this.folk = Array.from({ length: CROWD + WAVE }, (_, i) => ({
       sprite: this.add.sprite(0, 0, `bangkit${(i * 5) % KINDS + 1}`, 0).setOrigin(0.5, 1), shadow: this.add.ellipse(0, 0, 24, 7, 0x3a2030, 0.35).setDepth(-5),
-      grave: i < CROWD ? others[i] ?? null : null, x: 0, y: 0, lane: 0, speed: 0, at: 0, phase: 'dalam', seed: i,
+      grave: i < CROWD ? others[i] ?? null : null, x: 0, y: 0, lane: 0, speed: 0, at: 0, phase: 'dalam', seed: i, hx: 0, hy: 0,
     }));
     for (const g of others) g.at = 0.25 + near(g) / 330 + ((g.x * 7 + g.y * 13) % 17) / 17 * 0.9;
     this.graves.find((g) => near(g) < 1)!.at = 1.4;
@@ -116,7 +118,7 @@ export class BaatsScene extends World {
     this.folk.forEach((r, i) => {
       r.sprite.setVisible(false).setAlpha(1); r.shadow.setVisible(false);
       Object.assign(r, r.grave ? { phase: 'dalam', x: r.grave.x, y: r.grave.y + 10 } : { phase: i < CROWD ? 'lari' : 'nanti', x: 600, y: H + 60 + (i % 40) * 14 });
-      r.speed = 58 + (i * 37) % 46; r.at = (r.grave?.at ?? 0) + 0.85;
+      r.speed = 58 + (i * 37) % 46; r.at = (r.grave?.at ?? 0) + 0.85; r.hx = r.hy = 0;
       this.route1(r);
     });
     for (const n of this.npcs) {
@@ -421,7 +423,7 @@ export class BaatsScene extends World {
   private move(r: Runner, time: number, dt: number): void {
     const { sprite: s } = r, t = this.clock - r.at;
     if (this.clock < 0 || r.phase === 'nanti') return;
-    let sink = 0, going = false;
+    const x0 = r.x, y0 = r.y; let sink = 0, going = false;
     const go = (tx: number, ty: number) => {
       const dx = tx - r.x, dy = ty - r.y, d = Math.hypot(dx, dy), v = r.speed * dt;
       going = true;
@@ -457,8 +459,13 @@ export class BaatsScene extends World {
       const dx = r.x - o.x, dy = r.y - o.y;
       if (Math.abs(dx) < 32 && dy > -16 && dy < 56) r.x += (dx || (r.seed % 2 ? 1 : -1)) > 0 ? 95 * dt : -95 * dt;
     }
-    s.setPosition(Math.round(r.x), Math.round(r.y) + sink).setCrop(0, 0, 40, 50 - sink).setDepth(r.y);
-    s.setFrame(going ? [3, 2, 4, 2][Math.floor(time / (9800 / r.speed) + r.seed) % 4]! : this.calm ? 0 : Math.floor(time / 620 + r.seed * 0.5) % 2);
+    // Saat berbelok, hadapnya ikut: menyamping ke kiri atau kanan, ke depan saat turun, membelakangi saat naik.
+    if (Math.abs(r.y - y0) < 60) { const k = Math.min(1, dt * 9); r.hx += ((r.x - x0) / (dt || 1) - r.hx) * k; r.hy += ((r.y - y0) / (dt || 1) - r.hy) * k; } // dihaluskan supaya tidak berkedip saat menghindar
+    const dx = r.hx, dy = r.hy, aside = going && Math.abs(dx) > Math.abs(dy) * 1.1, kind = r.seed * 5 % KINDS, sheet = aside ? 'umat' : `bangkit${kind + 1}`;
+    if (s.texture.key !== sheet) s.setTexture(sheet).setOrigin(0.5, 1);
+    s.setPosition(Math.round(r.x), Math.round(r.y) + sink).setCrop(0, 0, 40, 50 - sink).setDepth(r.y).setFlipX(aside && dx < 0);
+    if (aside) s.setFrame(SIDEWAYS[kind]! * 7 + [1, 0, 2, 0][Math.floor(time / (9800 / r.speed) + r.seed) % 4]!); else
+    s.setFrame(going ? (dy > 0 ? [5, 0, 6, 0] : [3, 2, 4, 2])[Math.floor(time / (9800 / r.speed) + r.seed) % 4]! : this.calm ? 0 : Math.floor(time / 620 + r.seed * 0.5) % 2);
     r.shadow.setVisible(s.visible && sink === 0).setPosition(r.x, r.y - 1).setAlpha(s.alpha * 0.35);
   }
 }

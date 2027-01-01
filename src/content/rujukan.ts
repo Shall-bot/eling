@@ -10,7 +10,10 @@ export const SOURCES: Source[] = [
   { realm: l('Kubur', 'Grave'), rows: [
     [l('Ditanya tentang Tuhan, agama, dan utusan', 'Asked about the Lord, religion, and the messenger'), hr('Abu Dawud 4753')],
     [l('“Aku tidak tahu, aku ikut kata orang”', '“I do not know, I said what people said”'), hr('Bukhari 1338')],
-    [l('Munkar dan Nakir, kubur yang lapang dan terang', 'Munkar and Nakir, the grave made wide and bright'), hr('Tirmidzi 1071', 'Tirmidhi 1071')],
+    [l('Munkar dan Nakir', 'Munkar and Nakir'), hr('Tirmidzi 1071', 'Tirmidhi 1071')],
+    [l('Yang bisa menjawab: kuburnya lapang dan terang, lalu tidur sampai dibangkitkan', 'Those who answer: a wide, bright grave, and sleep until they are raised'), hr('Tirmidzi 1071', 'Tirmidhi 1071')],
+    [l('Yang tidak bisa menjawab: dihimpit kuburnya dan disiksa sampai dibangkitkan', 'Those who cannot: crushed by the grave and punished until they are raised'), hr('Tirmidzi 1071', 'Tirmidhi 1071')],
+    [l('Jeritannya didengar semua kecuali manusia dan jin', 'Their screams are heard by all except humans and jinn'), hr('Bukhari 1338 dan 1374', 'Bukhari 1338 and 1374')],
     [l('Al-Qur’an sebagai petunjuk', 'The Qur’an as guidance'), qs('Al-Baqarah 185')],
     [l('Arah kiblat', 'The direction of the qibla'), qs('Al-Baqarah 144')],
   ], own: l('Pertanyaan tentang kitab dan kiblat mengikuti versi pertama game ini. Keduanya tidak disebut dalam hadis di atas.', 'The questions about the book and the qibla follow the first version of this game. The hadiths above do not mention them.') },

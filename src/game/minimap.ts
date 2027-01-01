@@ -6,6 +6,8 @@ const shade = (hex: string) => `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(h
 
 /** Tanda di peta: "!" kuning untuk tujuan, atau warna lain lewat `tint`. */
 export type Mark = Point & { tint?: string };
+/** gerak = bisa diputar atau digeser (wajik biru), permata = harus dinyalakan (bulat; kuning terang kalau sudah), batu = tidak ada perannya (kotak cokelat kusam). */
+export type Spot = Point & { kind: 'gerak' | 'permata' | 'batu'; on?: boolean };
 /** Peta kecil seperti di Guardian Tales: hanya tempat yang bisa dilewati, diwarnai polos senada dengan latar tempatnya. Asep (titik merah) selalu di tengah dan petanya yang bergeser; tujuan ditandai "!" kuning. */
 export class MiniMap {
   private land: HTMLCanvasElement | null = null;
@@ -27,7 +29,7 @@ export class MiniMap {
     return (this.land = c);
   }
 
-  draw(time: number, me: Point, marks: readonly Mark[], calm: boolean): void {
+  draw(time: number, me: Point, marks: readonly Mark[], calm: boolean, spots: readonly Spot[] = []): void {
     if (time - this.last < 50 && time >= this.last) return;
     this.last = time;
     const el = this.canvas, dpr = Math.min(3, devicePixelRatio || 1), w = Math.round(el.clientWidth * dpr), h = Math.round(el.clientHeight * dpr);
@@ -37,6 +39,11 @@ export class MiniMap {
     g.clearRect(0, 0, w, h);
     const pad = 2 * Math.max(1, Math.round(dpr));
     g.drawImage(land, x0 - pad, y0 - pad);
+    for (const s of spots) {
+      const x = x0 + s.x * k, y = y0 + s.y * k, r = Math.max(2.6 * dpr, 13 * k); if (x < -r || y < -r || x > w + r || y > h + r) continue;
+      const shape = (q: number) => { g.beginPath(); if (s.kind === 'gerak') { g.moveTo(x, y - q * 1.3); g.lineTo(x + q * 1.3, y); g.lineTo(x, y + q * 1.3); g.lineTo(x - q * 1.3, y); g.closePath(); } else if (s.kind === 'permata') g.arc(x, y, q, 0, 7); else g.rect(x - q * 0.8, y - q * 0.8, q * 1.6, q * 1.6); g.fill(); };
+      g.fillStyle = DARK; shape(r + 1.2 * dpr); g.fillStyle = s.kind === 'gerak' ? (s.on ? '#a8f1ff' : '#39b6dc') : s.kind === 'permata' ? (s.on ? '#ffe86a' : '#c0602c') : '#8d7454'; shape(r);
+    }
     // Tujuan di luar peta menempel di tepinya, menunjukkan arahnya.
     const size = Math.max(13 * dpr, w * 0.085), bob = calm ? 0 : Math.abs(Math.sin(time / 260)) * 1.5 * dpr;
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.font = `800 ${size}px "Alegreya Sans", sans-serif`;

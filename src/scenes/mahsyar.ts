@@ -3,11 +3,12 @@ import { playMusic, sfx } from '../core/audio';
 import { onLang, t, type L } from '../core/i18n';
 import type { Say } from '../content/club';
 import { BEAM, CROWD, FLOW, FLOW2, GROUP, HOSTS, LIGHT, LIGHT2, M, NAMES, POOLS, SWEAT, type Book } from '../content/mahsyar';
-import { cellOf, next, outs, route, STEP, type Dir, type Flow } from '../game/arus';
+import { cellOf, next, outs, STEP, type Dir, type Flow } from '../game/arus';
 import { answer, facing, stones, trace, turn, type Light } from '../game/beam';
 import type { Point } from '../game/path';
 import { Rolling } from '../game/rolling';
-import type { Npc } from '../game/world';
+import type { Spot } from '../game/minimap';
+import { RUN, type Npc } from '../game/world';
 import { solve, type Cell } from '../game/yard';
 import { cover, realmIntro, type Kind } from '../ui/gt';
 import { H, LOOKS, Padang, seed, W, walkFrame, type Body } from './padang';
@@ -19,6 +20,8 @@ interface Edge { from: string; to: string; d: Dir; a: Point }
 interface Walker1 { b: Body; look: readonly [number, number]; e: Edge; at: number; speed: number; off: number; side: number }
 /** Jarak dari pinggir tanah lapang tempat orang masuk ke arus, dan jauhnya mereka berdiri di dalam kerumunan. */
 const GAP = HALF + 14, DEEP = 58;
+/** Asep berlari selama terbawa arus, dalam piksel per detik. */
+const DASH = 215;
 
 export class CrowdScene extends Padang {
   protected readonly stage = 1;
@@ -96,13 +99,10 @@ export class CrowdScene extends Padang {
     this.busy = false;
   }
 
-  /** Tanpa kata: kamera hanyut bersama satu arus sampai tanah lapang berikutnya, lalu menunjukkan seberangnya. */
+  /** Tanpa kata: kamera hanya menunjukkan tujuannya. Arus mana yang diambil dicari sendiri oleh pemain. */
   private async follow(): Promise<void> {
-    const e = this.edges.find((q) => q.from === this.flow.start)!, a = node(e.from), [ux, uy] = STEP[e.d];
-    await this.pointOut({ x: a.x + ux * (HALF + 14), y: a.y + uy * (HALF + 14) }, 30, 700, 500);
-    await this.sweep(node(e.to), 1500);
-    await this.pointOut(node(this.flow.goal), 30, 1900);
-    await this.sweep(this.pos, 1700); this.watch = null;
+    await this.pointOut(node(this.flow.goal), 30, 1700);
+    await this.sweep(this.pos, 1400); this.watch = null;
   }
 
   protected override walked(): void {
@@ -124,9 +124,9 @@ export class CrowdScene extends Padang {
     const [ux, uy] = STEP[e.d], to = node(e.to), stop = { x: to.x - ux * 10, y: to.y - uy * 10 };
     this.busy = this.lost = true; this.halt(); this.hud.murmur(null); this.arrow.setVisible(false);
     this.offerRedo(() => this.back());
-    this.stride(ux, uy); this.asep.anims.timeScale = 1.2;
+    this.stride(ux, uy); this.asep.anims.timeScale = RUN;
     const slip = (seed(this.time.now) - 0.5) * 14, mid = { x: this.pos.x + ux * 60 + uy * slip, y: this.pos.y + uy * 60 + ux * slip };
-    for (const p of [mid, stop]) await this.step(new Promise<void>((done) => this.tweens.add({ targets: this.pos, x: p.x, y: p.y, duration: (Math.hypot(p.x - this.pos.x, p.y - this.pos.y) / 124) * 1000, onComplete: () => done() })));
+    for (const p of [mid, stop]) await this.step(new Promise<void>((done) => this.tweens.add({ targets: this.pos, x: p.x, y: p.y, duration: (Math.hypot(p.x - this.pos.x, p.y - this.pos.y) / DASH) * 1000, onComplete: () => done() })));
     this.at = e.to; this.lost = false; this.stand();
     if (e.to === this.flow.goal) {
       this.exit = null; this.hud.redo(null); this.hud.hint(null); this.hud.mission(null);
@@ -145,8 +145,7 @@ export class CrowdScene extends Padang {
   }
 
   protected override help(): void {
-    const d = route(this.flow, this.at)?.[0], n = node(this.at);
-    if (d) this.point({ x: n.x + STEP[d][0] * (HALF + 2), y: n.y + STEP[d][1] * (HALF + 2) - 6 }, ...STEP[d]);
+    this.run((async () => { this.busy = true; this.halt(); this.stand(); await this.follow(); this.busy = false; })());
   }
 
   protected override frame(time: number, dt: number): void {
@@ -223,6 +222,9 @@ export class SweatScene extends Padang {
   private cellAt(p: Part, x: number, y: number): Cell { return { c: Math.floor((x - OX) / CELL), r: Math.floor((y - p.oy) / CELL) }; }
   private here(p: Part): Cell { const at = this.cellAt(p, this.pos.x, this.pos.y - 2); return { c: Phaser.Math.Clamp(at.c, 0, p.yard.cols - 1), r: Phaser.Math.Clamp(at.r, 0, p.yard.rows - 1) }; }
 
+  protected override spots(): Spot[] {
+    return this.parts.flatMap((p) => [...(p.oy === TOP ? POOLS.upper : POOLS.lower).flatMap((row, r) => [...row].flatMap((ch, c): Spot[] => ch === '#' ? [{ ...this.spot(p, { c, r }), kind: 'batu' }] : [])), ...p.yard.crates.flatMap((c): Spot[] => c ? [{ ...this.spot(p, c), kind: 'gerak' }] : [])]);
+  }
   /** Di peta kecil benda tampak sebesar aslinya, tanpa jarak badan Asep. */
   protected override drawn(x: number, y: number): boolean { return this.blocked(x, y, 0); }
   protected blocked(x: number, y: number, fat = 7): boolean {
@@ -423,6 +425,10 @@ export class BeamScene extends Padang {
   }
 
   protected override marks(): Point[] { return [this.exit ?? this.mid(this.cols, this.light.to)]; }
+  protected override spots(): Spot[] {
+    const lit = new Set(this.cells);
+    return [{ ...this.mid(-1, this.light.from), kind: 'permata', on: true }, ...this.light.map.flatMap((row, r) => [...row].flatMap((ch, c): Spot[] => ch === '.' ? [] : [{ ...this.mid(c, r), kind: ch === '#' ? 'batu' : ch === 'o' ? 'permata' : 'gerak', on: ch === 'o' ? this.shone.has(`${c},${r}`) : lit.has(`${c},${r}`) }]))];
+  }
 
   protected async story(): Promise<void> {
     if (this.again) return this.enter(BEAM.again, BEAM.mission);

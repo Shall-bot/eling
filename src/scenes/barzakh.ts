@@ -6,7 +6,7 @@ import { World } from '../game/world';
 import type { Point } from '../game/path';
 import { cover, gloom, realmIntro, tone } from '../ui/gt';
 import { FIGURE, FORM, RETURN, WAITING } from '../content/kenangan';
-import { ANGELS, B, LEAVE, NARROW, STUCK, WAKE, WIDE } from '../content/barzakh';
+import { ANGELS, B, LEAVE, NARROW, SCREAM, STUCK, UNTIL, WAKE, WIDE } from '../content/barzakh';
 import { DECIDING, QUESTIONS } from '../content/questions';
 
 const W = 480, H = 270;
@@ -274,6 +274,9 @@ export class BarzakhScene extends World {
     this.feel(neat ? 'senang' : 'takut');
     await this.step(this.say(FORM[form], () => this.stand()));
     await this.rest(500);
+    // Musiknya merunduk supaya jeritannya terdengar jelas.
+    await this.step(this.say(UNTIL[wide ? 'wide' : 'narrow'], (s) => { if (s === SCREAM) { this.pose(9); dimMusic(0.25); sfx('jerit'); if (!this.calm) this.cameras.main.shake(900, 0.0016); } }));
+    dimMusic(1);
     await this.step(this.say(WAITING));
     await this.quit('next');
   }

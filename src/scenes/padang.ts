@@ -11,11 +11,11 @@ import { World, type Npc } from '../game/world';
 import { cover } from '../ui/gt';
 
 export const W = 1536, H = 1152;
-/** Satu orang di kerumunan. `who` = baris di umat.png: 0-11 tampak depan/belakang, 12-21 tampak samping menghadap kanan. */
+/** Satu orang di kerumunan. `who` = baris di umat.png: 0-11 tampak depan/belakang, 12-25 tampak samping menghadap kanan. */
 export interface Body { s: Phaser.GameObjects.Image; x: number; y: number; who: number; frame: number; sink: number; puddle: Phaser.GameObjects.Image | null }
 export const FRONT = 0, BACK = 2;
 /** Orang yang sama di umat.png: [baris tampak depan/belakang, baris tampak samping]. Hanya mereka yang bisa berjalan ke segala arah. */
-export const LOOKS = [[7, 16], [9, 17], [1, 18], [11, 19], [4, 14], [3, 15], [0, 20], [2, 21]] as const;
+export const LOOKS = [[7, 16], [9, 17], [1, 18], [11, 19], [4, 14], [3, 15], [0, 20], [2, 21], [5, 22], [6, 23], [8, 24], [10, 25]] as const;
 /** Gambar orang yang sedang berjalan ke (dx, dy): hadap dan langkahnya mengikuti arah geraknya. */
 export function walkFrame(b: Body, look: readonly [number, number], dx: number, dy: number, beat: number): void {
   const side = Math.abs(dx) > Math.abs(dy), row = look[side ? 1 : 0];

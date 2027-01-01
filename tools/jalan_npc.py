@@ -18,11 +18,11 @@ def kepala(n):
         k = buka("samping2", 0); k[31:] = 0; c = k[..., :3].astype(int); kulit = (c[..., 0] > c[..., 2] + 26) & (k[..., 3] > 0) & (c.sum(-1) > 170)
         dasar = np.array(KULIT[1]); t = c.sum(-1) / 330; k[kulit, :3] = np.clip(dasar * np.clip(t, .5, 1.12)[..., None], 0, 255)[kulit]
         k[27:][~(c[27:].min(-1) > 175) | (c[27:].max(-1) - c[27:].min(-1) > 24)] = 0; k[27:, :19] = 0   # di bawah dagu hanya jenggotnya
-        k[:3] = 0
-        for y in range(3, 12):                                                      # peci hitam datar menutup rambut bagian atas
-            a, b = {3: (13, 24), 4: (11, 26)}.get(y, (10, 27))
-            k[y] = 0; k[y, a:b] = (*((74, 72, 78) if y == 4 else (52, 50, 56) if y < 7 else (42, 40, 46) if y < 10 else (32, 28, 36)), 255); k[y, (a, b - 1)] = (30, 24, 34, 255)
-            if y == 3: k[y, a:b] = (30, 24, 34, 255)
+        k[:12] = 0                                                                  # peci yang sama dengan tampak depan, menutup sampai dahi
+        for y in range(2, 12):
+            a, b = {2: (14, 25), 3: (12, 27), 4: (11, 28)}.get(y, (10, 29))
+            k[y, a:b] = (*((66, 66, 68) if y == 4 else (44, 46, 42)), 255); k[y, a:a + 4] = (34, 33, 36, 255); k[y, (a, b - 1)] = (30, 24, 34, 255)
+            if y in (2, 11): k[y, a:b] = (30, 24, 34, 255)
         return k
     k = np.asarray(Image.open(G / "umat.png").convert("RGBA"))[50 * 20:50 * 20 + 50, :40].copy(); k[29:] = 0; c = k[..., :3].astype(int); kulit = (c[..., 0] > c[..., 2] + 26) & (k[..., 3] > 0) & (c.sum(-1) > 210) & (J.Y0 > 10); acuan = np.median(c[kulit].sum(-1))
     k[kulit, :3] = np.clip(np.array(KULIT[1]) * np.clip(c.sum(-1) / acuan, .55, 1.12)[..., None], 0, 255)[kulit]

@@ -109,7 +109,7 @@ def lembar(nama, rasa):
         for i in range(baris * kolom):
             y, x = i // kolom * 50, i % kolom * 40; d = a[y:y + 50, x:x + 40]
             if nama == "umat": jenggot = i // kolom in (9, 11)
-            if nama == "umat" and i // kolom >= 16: alis(buka[y:y + 50, x:x + 40]); d = buka[y:y + 50, x:x + 40]
+            if nama == "umat" and i // kolom >= 16 and i // kolom != 22: alis(buka[y:y + 50, x:x + 40]); d = buka[y:y + 50, x:x + 40]
             balik = nama == "tengkar2"; M = mata(d[:, ::-1] if balik else d, nama.startswith("suster"), nama.startswith("asep"), nama in ("selamat", "gentar") or (nama == "umat" and i // kolom not in (12, 13)))
             if balik: M = [(p, q, 39 - w, 39 - v, t[:, ::-1], k) for p, q, v, w, t, k in M]
             if nama.startswith("asep") and i == 11: M = duduk(d)

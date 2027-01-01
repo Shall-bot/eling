@@ -13,7 +13,7 @@ def tempel(d, k):
 
 def samping(f, b, i):
     """Badan condong ke depan, kedua tangan lurus ke benda, kaki belakang menolak tanah."""
-    g = b["garis"]; d = np.zeros((H, W, 4), np.uint8); F = i / 4 * 2 * np.pi; tekan = i % 2; pinggul = (13.6, 38.4); bahu = (18.8 + .4 * tekan, 32.4)
+    g = b["garis"]; d = np.zeros((H, W, 4), np.uint8); F = i / 4 * 2 * np.pi; tekan = i % 2; pinggul = (13.6, 38.4); bahu = (19 + .4 * tekan, 32.6 + tekan * .6)
     def kaki(fase, celana, sepatu):
         a = .5 * np.cos(fase) - .3; naik = max(0, -np.sin(fase)); lutut = (pinggul[0] + 5 * np.sin(a + .5 * naik + .25), pinggul[1] + 5 * np.cos(a + .5 * naik + .25)); t = (pinggul[0] + 10.4 * np.sin(a), 47.2 - 2.4 * naik)
         m = tuple(p + (q - p) * .62 for p, q in zip(lutut, t)); J.bagian(d, [t, (t[0] + 2.4, t[1])], (3.4, 3), sepatu, g); J.bagian(d, [pinggul, lutut, m], (7, 6, 5), celana, g, b["lipat2"])
@@ -22,7 +22,8 @@ def samping(f, b, i):
     lengan((bahu[0] + 1.4, bahu[1]), (27.6, 33.8), b["jauh"], J.KULIT2)
     kaki(F + np.pi, b["celanajauh"], b["kakijauh"]); kaki(F, b["celana"], b["kaki"])
     J.bagian(d, [bahu, ((bahu[0] + pinggul[0]) / 2, 35), (14.2, 37.6)], (9.8, 9.8, 9), b["baju"], g, b["lipat2"]); lengan(bahu, (27.2, 37), b["baju"], J.KULIT)
-    k = np.zeros_like(d); k[:28] = f(7)[:28]; tempel(d, np.roll(np.roll(k, 2 + tekan, 0), 1, 1)); return d
+    # Dagunya langsung bertemu kerah, sama seperti saat berjalan: tidak ada leher yang terlihat di antaranya.
+    k = np.zeros_like(d); k[:28] = f(7)[:28]; tempel(d, np.roll(k, 1 + tekan, 0)); return d
 
 def tegak(f, b, i, belakang):
     """Ke depan: menunduk ke benda di bawah, tangan di atasnya. Ke belakang: punggung condong, tangan lurus ke benda di depannya."""
